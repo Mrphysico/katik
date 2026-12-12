@@ -4,36 +4,21 @@
  * Copyright (c) 2026 Atharva Joshi. All Rights Reserved.
  */
 
-import { createClient } from '@supabase/supabase-js';
 import { APP_META, CRITERIA, METHODOLOGY_VERSION, MODULE_INFO } from './config.js';
 import { computeAllResults } from './calculations.js';
 import { createConstituent, createInitialModulesState, createInitialState, state } from './state.js';
+import { isSupabaseConfigured, supabase } from '../src/js/supabaseClient.js';
 
 export const EVIDENCE_BUCKET = 'pade-evidence';
 
-let cachedClient = null;
 let autosaveTimer = null;
 
 export function hasSupabaseConfig() {
-    const url = import.meta.env?.VITE_SUPABASE_URL;
-    const key = import.meta.env?.VITE_SUPABASE_ANON_KEY;
-    return Boolean(
-        url &&
-            key &&
-            !url.includes('your-project-id') &&
-            !key.includes('your-supabase-anon')
-    );
+    return isSupabaseConfigured;
 }
 
 export function getSupabaseClient() {
-    if (!hasSupabaseConfig()) return null;
-    if (!cachedClient) {
-        cachedClient = createClient(
-            import.meta.env.VITE_SUPABASE_URL,
-            import.meta.env.VITE_SUPABASE_ANON_KEY
-        );
-    }
-    return cachedClient;
+    return supabase;
 }
 
 export function getStorageStatus() {

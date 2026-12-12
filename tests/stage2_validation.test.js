@@ -62,7 +62,7 @@ describe('Stage 2 — Product & Constituent Validation, Roles & Helpers', () => 
 
     it('enforces role-based authorization checks for weight modification and approval', () => {
         expect(canEditWeights('Administrator')).toBe(true);
-        expect(canEditWeights('Regulatory Affairs Researcher')).toBe(true);
+        expect(canEditWeights('Regulatory Affairs Researcher')).toBe(false);
         expect(canEditWeights('Scientific Reviewer')).toBe(false);
         expect(canEditWeights('Quality Assurance Reviewer')).toBe(false);
         expect(canEditWeights('Read-only User')).toBe(false);

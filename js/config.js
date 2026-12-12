@@ -499,7 +499,7 @@ export const SOFTWARE_CREDITS = Object.freeze({
         { path: 'js/state.js', purpose: 'Centralized state schema for products, dynamic constituents, weights, modules, evidence, and computed results.' },
         { path: 'js/calculations.js', purpose: 'Pure, deterministic AW-PMOA, Risk, checklist completion, RCI, PCI, PMOA-CI, and explanation engine (METHODOLOGY_VERSION = "1.0").' },
         { path: 'js/evidence.js & js/modules.js', purpose: 'Client-side SHA-256 file hashing, 12-field evidence metadata, 5-way traceability, and M0–M6 checklist module controller.' },
-        { path: 'js/storage.js', purpose: 'Supabase Postgres & Storage integration layer with local preview fallback.' },
+        { path: 'src/js/supabaseClient.js & js/storage.js', purpose: 'Supabase client environment initialization, Postgres RLS persistence, and Storage sync.' },
         { path: 'js/ui.js & js/main.js', purpose: 'Accessible page rendering, SPA routing, View Calculation modal, PDF preview, and global copyright footer.' },
         { path: 'js/twin.js, report.js, auth.js', purpose: 'Modular domain controllers for Twin workflow, reports, and role/session controls.' }
     ],

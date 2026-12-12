@@ -117,20 +117,31 @@
          AUTHENTICATION MODAL (SIGN IN, REGISTER, PASSWORD RESET)
     ========================================================= -->
     <div id="loginModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="loginModalTitle">
-        <div class="modal">
-            <button id="closeLogin" class="close-btn" type="button" aria-label="Close authentication modal">×</button>
-            <h2 id="loginModalTitle">PADE Workspace Access</h2>
-            <p id="authConfigNotice" class="modal-subtitle">
-                Sign in with your verified account.
-            </p>
+        <div class="modal auth-modal">
+            <div class="modal-header-row">
+                <div>
+                    <h2 id="loginModalTitle">PADE Workspace Access</h2>
+                    <p id="authSubtitle" class="modal-subtitle" style="margin-bottom:4px">
+                        Sign in with your verified PADE account.
+                    </p>
+                </div>
+                <button id="closeLogin" class="close-btn" type="button" aria-label="Close authentication modal">×</button>
+            </div>
 
-            <div class="auth-tabs" role="tablist">
-                <button id="authTab-signin" class="auth-tab active" type="button" role="tab">Sign In</button>
-                <button id="authTab-register" class="auth-tab" type="button" role="tab">Register</button>
-                <button id="authTab-reset" class="auth-tab" type="button" role="tab">Reset Password</button>
+            <div id="authConfigNotice" class="alert warn hidden" role="note" style="font-size:12px;margin:10px 0 12px"></div>
+
+            <div class="auth-tabs" role="tablist" aria-label="Authentication modes" style="margin-top:10px">
+                <button id="authTab-signin" class="auth-tab active" type="button" role="tab" aria-selected="true">Sign In</button>
+                <button id="authTab-register" class="auth-tab" type="button" role="tab" aria-selected="false">Register</button>
+                <button id="authTab-reset" class="auth-tab" type="button" role="tab" aria-selected="false">Reset Password</button>
             </div>
 
             <div id="loginError" class="alert danger hidden" role="alert"></div>
+            <div id="resendVerifWrap" class="hidden" style="margin-bottom:12px">
+                <button id="resendVerifBtn" class="btn small ghost" type="button" style="width:100%">
+                    Resend verification email
+                </button>
+            </div>
             <div id="loginInfo" class="alert good hidden" role="status"></div>
 
             <!-- SIGN IN -->
@@ -146,6 +157,7 @@
                 <button id="loginSubmitBtn" class="primary-btn" style="width:100%" type="button">
                     Sign In to PADE →
                 </button>
+                <div id="authDisabledHint-signin" class="field-error hidden" style="margin-top:6px"></div>
             </div>
 
             <!-- REGISTER -->
@@ -159,7 +171,7 @@
                     <input id="regEmail" type="email" autocomplete="email" placeholder="researcher@example.com">
                 </div>
                 <div class="field">
-                    <label for="regPassword">Password (min 8 chars)</label>
+                    <label for="regPassword">Password (min 8 characters)</label>
                     <input id="regPassword" type="password" autocomplete="new-password" placeholder="••••••••">
                 </div>
                 <div class="field">
@@ -169,6 +181,7 @@
                 <button id="registerSubmitBtn" class="primary-btn" style="width:100%" type="button">
                     Create Account &amp; Send Verification Email →
                 </button>
+                <div id="authDisabledHint-register" class="field-error hidden" style="margin-top:6px"></div>
             </div>
 
             <!-- PASSWORD RESET -->
@@ -180,12 +193,16 @@
                 <button id="resetSubmitBtn" class="primary-btn" style="width:100%" type="button">
                     Send Password Reset Link →
                 </button>
+                <div id="authDisabledHint-reset" class="field-error hidden" style="margin-top:6px"></div>
             </div>
 
-            <!-- OFFLINE MODE FALLBACK (ONLY WHEN SUPABASE KEYS ARE NOT CONFIGURED) -->
-            <div id="offlineModeSection" style="margin-top:18px;padding-top:14px;border-top:1px dashed var(--line)">
-                <div class="field" style="margin-bottom:10px">
-                    <label for="offlineRoleSelect">Offline Evaluation Role (Local Session Only)</label>
+            <!-- DEMO / OFFLINE EVALUATION MODE (DEV / UNCONFIGURED ONLY; HIDDEN IN PROD) -->
+            <div id="offlineModeSection" class="hidden" style="margin-top:14px;padding-top:12px;border-top:1px dashed var(--line)">
+                <div style="font-size:11.5px;color:#ffd884;font-weight:700;margin-bottom:8px">
+                    Demo only: no authentication, data not saved to cloud
+                </div>
+                <div class="field" style="margin-bottom:8px">
+                    <label for="offlineRoleSelect">Preview Role (Local Demo Only)</label>
                     <select id="offlineRoleSelect">
                         <option value="Regulatory Affairs Researcher" selected>Regulatory Affairs Researcher</option>
                         <option value="Administrator">Administrator</option>
@@ -194,8 +211,8 @@
                         <option value="Read-only User">Read-only User</option>
                     </select>
                 </div>
-                <button id="offlineModeBtn" class="secondary-btn" style="width:100%" type="button">
-                    Continue in Offline Evaluation Mode (No Auth)
+                <button id="offlineModeBtn" class="secondary-btn" style="width:100%;padding:11px 16px" type="button">
+                    Enter Offline Evaluation Mode
                 </button>
             </div>
         </div>

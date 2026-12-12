@@ -5,7 +5,7 @@
 
 -- Role & Project Access Helper Functions
 CREATE OR REPLACE FUNCTION public.current_user_role()
-RETURNS public.user_role
+RETURNS text
 LANGUAGE sql
 STABLE
 SECURITY DEFINER
@@ -21,7 +21,7 @@ STABLE
 SECURITY DEFINER
 SET search_path = public
 AS $$
-    SELECT COALESCE((SELECT role = 'administrator' FROM public.profiles WHERE id = auth.uid()), false);
+    SELECT COALESCE((SELECT role = 'Administrator' FROM public.profiles WHERE id = auth.uid()), false);
 $$;
 
 CREATE OR REPLACE FUNCTION public.is_reviewer_or_admin()
@@ -32,7 +32,7 @@ SECURITY DEFINER
 SET search_path = public
 AS $$
     SELECT COALESCE((
-        SELECT role IN ('administrator', 'scientific_reviewer', 'quality_assurance_reviewer')
+        SELECT role IN ('Administrator', 'Scientific Reviewer', 'Quality Assurance Reviewer')
         FROM public.profiles WHERE id = auth.uid()
     ), false);
 $$;
@@ -50,8 +50,8 @@ AS $$
         JOIN public.profiles pr ON pr.id = auth.uid()
         WHERE p.id = target_project_id
           AND (
-              pr.role = 'administrator'
-              OR (p.owner_id = auth.uid() AND pr.role <> 'read_only_user')
+              pr.role = 'Administrator'
+              OR (p.owner_id = auth.uid() AND pr.role <> 'Read-only User')
           )
     );
 $$;
@@ -70,7 +70,7 @@ AS $$
         WHERE p.id = target_project_id
           AND (
               p.owner_id = auth.uid()
-              OR pr.role IN ('administrator', 'scientific_reviewer', 'quality_assurance_reviewer', 'read_only_user')
+              OR pr.role IN ('Administrator', 'Scientific Reviewer', 'Quality Assurance Reviewer', 'Read-only User')
           )
     );
 $$;
@@ -97,7 +97,13 @@ CREATE POLICY profiles_select_self_or_admin ON public.profiles
 DROP POLICY IF EXISTS profiles_update_self_or_admin ON public.profiles;
 CREATE POLICY profiles_update_self_or_admin ON public.profiles
     FOR UPDATE USING (id = auth.uid() OR public.is_admin())
-    WITH CHECK (id = auth.uid() OR public.is_admin());
+    WITH CHECK (
+        public.is_admin()
+        OR (
+            id = auth.uid()
+            AND role = (SELECT p.role FROM public.profiles p WHERE p.id = auth.uid())
+        )
+    );
 
 -- Projects policies
 DROP POLICY IF EXISTS projects_select_policy ON public.projects;
@@ -108,7 +114,7 @@ DROP POLICY IF EXISTS projects_insert_policy ON public.projects;
 CREATE POLICY projects_insert_policy ON public.projects
     FOR INSERT WITH CHECK (
         owner_id = auth.uid()
-        AND public.current_user_role() IN ('administrator', 'regulatory_affairs_researcher')
+        AND public.current_user_role() IN ('Administrator', 'Regulatory Affairs Researcher')
     );
 
 DROP POLICY IF EXISTS projects_update_policy ON public.projects;

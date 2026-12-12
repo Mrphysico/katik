@@ -1296,6 +1296,14 @@ function applyRolePermissionsUI() {
             }
         });
     });
+    if ($('importProjectInput')) $('importProjectInput').disabled = readOnly || !canEdit;
+    if ($('runTwinBtn')) $('runTwinBtn').disabled = readOnly;
+    if ($('twinGapPenalty')) $('twinGapPenalty').disabled = readOnly;
+    if ($('twinRegFactor')) $('twinRegFactor').disabled = readOnly;
+    if ($('saveEvEditorBtn')) $('saveEvEditorBtn').disabled = readOnly;
+    document.querySelectorAll('#page-modules input[type="file"]').forEach((el) => {
+        el.disabled = readOnly || !canEdit;
+    });
 }
 
 function triggerAutosave() {

@@ -1,18 +1,18 @@
 /**
  * PADE Authentication, RBAC & Session Inactivity Timeout Controller
- * Integrates genuine Supabase Auth (registration, email verification, login,
- * password reset, persistent sessions, Postgres role lookup) without storing
- * passwords or secrets in localStorage or JS variables.
+ * Real Supabase Auth (registration, email verification, resend, login,
+ * password reset, persistent sessions, profiles role enforcement) with clean
+ * unconfigured developer mode fallback.
  * Copyright (c) 2026 Atharva Joshi. All Rights Reserved.
  */
 
 import {
-    ROLE_DB_TO_LABEL,
     SESSION_TIMEOUT_MS,
-    SESSION_WARNING_MS
+    SESSION_WARNING_MS,
+    USER_ROLES
 } from './config.js';
 import { resetState, state } from './state.js';
-import { getSupabaseClient, hasSupabaseConfig } from './storage.js';
+import { isSupabaseConfigured, supabase } from '../src/js/supabaseClient.js';
 import { $, hide, setText, show } from './ui.js';
 
 export function canEditProjectData(role) {
@@ -20,7 +20,11 @@ export function canEditProjectData(role) {
 }
 
 export function canEditWeights(role) {
-    return role === 'Administrator' || role === 'Regulatory Affairs Researcher';
+    return role === 'Administrator';
+}
+
+export function canEditRoles(role) {
+    return role === 'Administrator';
 }
 
 export function canApproveWeights(role) {
@@ -73,6 +77,110 @@ export function validateRegistrationInputs({ fullName, email, password, confirmP
     return { valid: true, message: '', fieldId: null };
 }
 
+/**
+ * Translates Supabase Auth / Fetch errors into clear, human-readable messages.
+ * Never returns raw error objects.
+ */
+export function mapAuthError(err) {
+    const raw = String(err?.message || err?.error_description || '').toLowerCase();
+    const status = Number(err?.status || 0);
+
+    if (
+        status === 429 ||
+        raw.includes('rate limit') ||
+        raw.includes('over_email_send_rate_limit') ||
+        raw.includes('too many requests')
+    ) {
+        return { message: 'Too many emails sent, please wait a few minutes.', showResend: false };
+    }
+    if (raw.includes('email not confirmed') || raw.includes('not verified')) {
+        return {
+            message: 'Your email address is not yet verified. Please check your inbox or resend the verification email.',
+            showResend: true
+        };
+    }
+    if (
+        raw.includes('invalid login credentials') ||
+        raw.includes('invalid_credentials') ||
+        raw.includes('invalid email or password')
+    ) {
+        return { message: 'Invalid email or password. Please check your credentials and try again.', showResend: false };
+    }
+    if (raw.includes('already registered') || raw.includes('already exists') || raw.includes('user_already_exists')) {
+        return {
+            message: 'An account with this email address is already registered. Try signing in or resetting your password.',
+            showResend: false
+        };
+    }
+    if (raw.includes('failed to fetch') || raw.includes('networkerror') || raw.includes('network') || raw.includes('load failed')) {
+        return {
+            message: 'Network error: unable to reach the authentication service. Please check your connection and try again.',
+            showResend: false
+        };
+    }
+    if (raw.includes('password should be at least') || raw.includes('weak_password')) {
+        return { message: 'Password must be at least 8 characters long.', showResend: false };
+    }
+    return {
+        message: 'An unexpected authentication error occurred. Please try again.',
+        showResend: false
+    };
+}
+
+export function shouldShowOfflineMode({ configured, isDev, isProd }) {
+    if (isProd) return false;
+    return !configured || Boolean(isDev);
+}
+
+/**
+ * Configures the Auth modal UI cleanly based on whether Supabase keys are present
+ * and whether the app is running in development or production mode.
+ */
+export function applyAuthModalConfigState({
+    configured = isSupabaseConfigured,
+    isDev = Boolean(import.meta.env?.DEV),
+    isProd = Boolean(import.meta.env?.PROD)
+} = {}) {
+    const notice = $('authConfigNotice');
+    const offlineSection = $('offlineModeSection');
+
+    if (notice) {
+        if (configured) {
+            notice.textContent = '';
+            notice.classList.add('hidden');
+        } else {
+            notice.textContent =
+                'Developer hint: add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to .env.local and restart npm run dev.';
+            notice.classList.remove('hidden');
+        }
+    }
+
+    const disabledReason = configured
+        ? ''
+        : 'Disabled until Supabase keys are configured in .env.local.';
+
+    ['loginSubmitBtn', 'registerSubmitBtn', 'resetSubmitBtn'].forEach((btnId) => {
+        const btn = $(btnId);
+        if (btn) {
+            btn.disabled = !configured;
+            btn.title = disabledReason;
+        }
+    });
+
+    ['signin', 'register', 'reset'].forEach((mode) => {
+        const hint = $(`authDisabledHint-${mode}`);
+        if (hint) {
+            hint.textContent = disabledReason;
+            hint.classList.toggle('hidden', configured);
+        }
+    });
+
+    if (offlineSection) {
+        const showDemo = shouldShowOfflineMode({ configured, isDev, isProd });
+        offlineSection.classList.toggle('hidden', !showDemo);
+    }
+}
+
 let warnTimer = null;
 let expireTimer = null;
 let activityListenersBound = false;
@@ -118,7 +226,7 @@ export async function fetchUserProfile(client, user) {
     if (!client || !user) return null;
     const { data, error } = await client
         .from('profiles')
-        .select('id, email, full_name, role, organization')
+        .select('id, email, full_name, role')
         .eq('id', user.id)
         .maybeSingle();
 
@@ -131,22 +239,25 @@ export async function fetchUserProfile(client, user) {
         };
     }
 
+    const validRole = USER_ROLES.includes(data.role)
+        ? data.role
+        : 'Regulatory Affairs Researcher';
+
     return {
         id: data.id,
         email: data.email || user.email,
         fullName: data.full_name || user.email,
-        roleLabel: ROLE_DB_TO_LABEL[data.role] || 'Regulatory Affairs Researcher'
+        roleLabel: validRole
     };
 }
 
 export async function signOutSession({ onSignedOut } = {}) {
     stopSessionTimeoutMonitor();
-    const client = getSupabaseClient();
-    if (client) {
+    if (supabase) {
         try {
-            await client.auth.signOut();
+            await supabase.auth.signOut();
         } catch {
-            // Proceed cleanly with local state reset even if network sign-out fails
+            // Proceed cleanly with local state reset
         }
     }
     resetState();
@@ -159,6 +270,7 @@ function detectVerificationRedirect() {
     return (
         hash.includes('type=signup') ||
         hash.includes('type=email') ||
+        search.includes('type=signup') ||
         search.includes('verified=true') ||
         search.includes('code=')
     );
@@ -171,37 +283,34 @@ function detectRecoveryRedirect() {
 }
 
 export function initAuthHandlers({ onAuthenticated, onSignedOut, onSessionRestored }) {
-    const authConfigured = hasSupabaseConfig();
-    const offlineBtn = $('offlineModeBtn');
-    const authConfigNotice = $('authConfigNotice');
+    applyAuthModalConfigState();
 
-    if (authConfigNotice) {
-        authConfigNotice.textContent = authConfigured
-            ? 'Supabase Authentication active: registration requires email verification before login.'
-            : 'Supabase .env keys are not configured in this environment. Configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY for live email verification & cloud persistence, or use Offline Evaluation Mode below.';
-    }
-    if (offlineBtn) {
-        offlineBtn.classList.toggle('hidden', authConfigured);
-    }
+    let lastUnverifiedEmail = '';
+    let pendingVerificationPopup = detectVerificationRedirect();
 
-    // Tab switching inside auth modal (signin | register | reset)
     const switchAuthTab = (mode) => {
         ['signin', 'register', 'reset'].forEach((m) => {
             $(`authPanel-${m}`)?.classList.toggle('hidden', m !== mode);
-            $(`authTab-${m}`)?.classList.toggle('active', m === mode);
+            const tabBtn = $(`authTab-${m}`);
+            if (tabBtn) {
+                tabBtn.classList.toggle('active', m === mode);
+                tabBtn.setAttribute('aria-selected', m === mode ? 'true' : 'false');
+            }
         });
         $('loginError')?.classList.add('hidden');
         $('loginInfo')?.classList.add('hidden');
+        $('resendVerifWrap')?.classList.add('hidden');
     };
 
     ['signin', 'register', 'reset'].forEach((m) => {
         $(`authTab-${m}`)?.addEventListener('click', () => switchAuthTab(m));
     });
 
-    const showErr = (msg, fieldId = null) => {
+    const showErr = (msg, fieldId = null, allowResend = false) => {
         setText('loginError', msg);
         $('loginError')?.classList.remove('hidden');
         $('loginInfo')?.classList.add('hidden');
+        $('resendVerifWrap')?.classList.toggle('hidden', !allowResend);
         if (fieldId) $(fieldId)?.focus();
     };
 
@@ -209,16 +318,19 @@ export function initAuthHandlers({ onAuthenticated, onSignedOut, onSessionRestor
         setText('loginInfo', msg);
         $('loginInfo')?.classList.remove('hidden');
         $('loginError')?.classList.add('hidden');
+        $('resendVerifWrap')?.classList.add('hidden');
     };
 
     $('closeLogin')?.addEventListener('click', () => {
         $('loginError')?.classList.add('hidden');
         $('loginInfo')?.classList.add('hidden');
+        $('resendVerifWrap')?.classList.add('hidden');
         hide('loginModal');
     });
 
     // 1. SIGN IN
     $('loginSubmitBtn')?.addEventListener('click', async () => {
+        if (!supabase || !isSupabaseConfigured) return;
         const email = ($('loginEmail')?.value || '').trim();
         const password = $('loginPassword')?.value || '';
         const check = validateCredentials(email, password);
@@ -227,28 +339,30 @@ export function initAuthHandlers({ onAuthenticated, onSignedOut, onSessionRestor
             return;
         }
 
-        const client = getSupabaseClient();
-        if (!client) {
-            showErr('Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env or use Offline Evaluation Mode.');
-            return;
-        }
-
         const btn = $('loginSubmitBtn');
         if (btn) btn.disabled = true;
         try {
-            const { data, error } = await client.auth.signInWithPassword({ email, password });
+            const { data, error } = await supabase.auth.signInWithPassword({ email, password });
             if ($('loginPassword')) $('loginPassword').value = '';
+
             if (error) {
-                showErr(error.message);
+                const mapped = mapAuthError(error);
+                if (mapped.showResend) lastUnverifiedEmail = email;
+                showErr(mapped.message, null, mapped.showResend);
                 return;
             }
             if (!data?.user?.email_confirmed_at) {
-                await client.auth.signOut();
-                showErr('Your email address has not been verified yet. Please click the verification link in your inbox.');
+                lastUnverifiedEmail = email;
+                await supabase.auth.signOut();
+                showErr(
+                    'Please verify your email address before signing in.',
+                    null,
+                    true
+                );
                 return;
             }
 
-            const profile = await fetchUserProfile(client, data.user);
+            const profile = await fetchUserProfile(supabase, data.user);
             state.userId = profile.id;
             state.email = profile.email;
             state.userRole = profile.roleLabel;
@@ -256,14 +370,45 @@ export function initAuthHandlers({ onAuthenticated, onSignedOut, onSessionRestor
             hide('loginModal');
             onAuthenticated();
         } catch (err) {
-            showErr(err?.message || 'Unable to sign in right now.');
+            const mapped = mapAuthError(err);
+            showErr(mapped.message, null, mapped.showResend);
+        } finally {
+            if (btn) btn.disabled = !isSupabaseConfigured;
+        }
+    });
+
+    // 2. RESEND VERIFICATION EMAIL
+    $('resendVerifBtn')?.addEventListener('click', async () => {
+        if (!supabase || !isSupabaseConfigured) return;
+        const email = lastUnverifiedEmail || ($('loginEmail')?.value || '').trim();
+        if (!email) {
+            showErr('Enter your email address first to resend verification.', 'loginEmail');
+            return;
+        }
+        const btn = $('resendVerifBtn');
+        if (btn) btn.disabled = true;
+        try {
+            const { error } = await supabase.auth.resend({
+                type: 'signup',
+                email,
+                options: { emailRedirectTo: window.location.origin }
+            });
+            if (error) {
+                const mapped = mapAuthError(error);
+                showErr(mapped.message);
+                return;
+            }
+            showInfo('Verification email sent. Check your email to verify your account.');
+        } catch (err) {
+            showErr(mapAuthError(err).message);
         } finally {
             if (btn) btn.disabled = false;
         }
     });
 
-    // 2. REGISTER (Genuine Email Verification — NEVER auto-verifies)
+    // 3. REGISTER (Genuine Email Verification — NEVER shows verification-success popup here)
     $('registerSubmitBtn')?.addEventListener('click', async () => {
+        if (!supabase || !isSupabaseConfigured) return;
         const fullName = ($('regFullName')?.value || '').trim();
         const email = ($('regEmail')?.value || '').trim();
         const password = $('regPassword')?.value || '';
@@ -275,77 +420,73 @@ export function initAuthHandlers({ onAuthenticated, onSignedOut, onSessionRestor
             return;
         }
 
-        const client = getSupabaseClient();
-        if (!client) {
-            showErr('Supabase is not configured. Configure .env keys to enable account registration.');
-            return;
-        }
-
         const btn = $('registerSubmitBtn');
         if (btn) btn.disabled = true;
         try {
-            const { data, error } = await client.auth.signUp({
+            const { data, error } = await supabase.auth.signUp({
                 email,
                 password,
                 options: {
                     data: { full_name: fullName },
-                    emailRedirectTo: `${window.location.origin}/?verified=true`
+                    emailRedirectTo: window.location.origin
                 }
             });
             if ($('regPassword')) $('regPassword').value = '';
             if ($('regConfirmPassword')) $('regConfirmPassword').value = '';
 
             if (error) {
-                showErr(error.message);
+                showErr(mapAuthError(error).message);
+                return;
+            }
+            // Supabase returns empty identities array when email is already registered under Confirm Email=ON
+            if (data?.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+                showErr('An account with this email address is already registered. Try signing in or resetting your password.');
                 return;
             }
 
-            if (data?.user && !data.user.email_confirmed_at) {
-                showInfo(
-                    `Verification email sent to ${email}. Open the verification link in your email before signing in.`
-                );
-            } else {
-                showInfo(`Account registered for ${email}. You may now sign in.`);
-            }
+            lastUnverifiedEmail = email;
+            showInfo('Check your email to verify your account.');
         } catch (err) {
-            showErr(err?.message || 'Registration failed.');
+            showErr(mapAuthError(err).message);
         } finally {
-            if (btn) btn.disabled = false;
+            if (btn) btn.disabled = !isSupabaseConfigured;
         }
     });
 
-    // 3. PASSWORD RESET REQUEST
+    // 4. PASSWORD RESET REQUEST
     $('resetSubmitBtn')?.addEventListener('click', async () => {
+        if (!supabase || !isSupabaseConfigured) return;
         const email = ($('resetEmail')?.value || '').trim();
         if (!email || !/^\S+@\S+\.\S+$/.test(email)) {
             showErr('Please enter a valid account email address.', 'resetEmail');
             return;
         }
-        const client = getSupabaseClient();
-        if (!client) {
-            showErr('Supabase is not configured. Configure .env keys to enable password reset.');
-            return;
-        }
+
+        const btn = $('resetSubmitBtn');
+        if (btn) btn.disabled = true;
         try {
-            const { error } = await client.auth.resetPasswordForEmail(email, {
-                redirectTo: `${window.location.origin}/?type=recovery`
+            const { error } = await supabase.auth.resetPasswordForEmail(email, {
+                redirectTo: window.location.origin
             });
             if (error) {
-                showErr(error.message);
+                showErr(mapAuthError(error).message);
                 return;
             }
-            showInfo(`Password reset link sent to ${email}. Follow the email instructions to set a new password.`);
+            showInfo(`Check your email for a password reset link sent to ${email}.`);
         } catch (err) {
-            showErr(err?.message || 'Failed to initiate password reset.');
+            showErr(mapAuthError(err).message);
+        } finally {
+            if (btn) btn.disabled = !isSupabaseConfigured;
         }
     });
 
-    // 4. PASSWORD UPDATE AFTER RECOVERY REDIRECT
+    // 5. UPDATE PASSWORD AFTER RECOVERY EVENT
     $('saveNewPasswordBtn')?.addEventListener('click', async () => {
+        if (!supabase) return;
         const newPassword = $('recoveryNewPassword')?.value || '';
         const confirm = $('recoveryConfirmPassword')?.value || '';
         if (newPassword.length < 8) {
-            setText('recoveryError', 'New password must be at least 8 characters.');
+            setText('recoveryError', 'New password must be at least 8 characters long.');
             $('recoveryError')?.classList.remove('hidden');
             return;
         }
@@ -354,61 +495,71 @@ export function initAuthHandlers({ onAuthenticated, onSignedOut, onSessionRestor
             $('recoveryError')?.classList.remove('hidden');
             return;
         }
-        const client = getSupabaseClient();
-        if (!client) return;
-        const { error } = await client.auth.updateUser({ password: newPassword });
-        if ($('recoveryNewPassword')) $('recoveryNewPassword').value = '';
-        if ($('recoveryConfirmPassword')) $('recoveryConfirmPassword').value = '';
-        if (error) {
-            setText('recoveryError', error.message);
+        try {
+            const { error } = await supabase.auth.updateUser({ password: newPassword });
+            if ($('recoveryNewPassword')) $('recoveryNewPassword').value = '';
+            if ($('recoveryConfirmPassword')) $('recoveryConfirmPassword').value = '';
+            if (error) {
+                setText('recoveryError', mapAuthError(error).message);
+                $('recoveryError')?.classList.remove('hidden');
+                return;
+            }
+            hide('passwordRecoveryModal');
+            show('loginModal');
+            switchAuthTab('signin');
+            showInfo('Password updated successfully. You may now sign in.');
+        } catch (err) {
+            setText('recoveryError', mapAuthError(err).message);
             $('recoveryError')?.classList.remove('hidden');
-            return;
         }
-        hide('passwordRecoveryModal');
-        show('loginModal');
-        showInfo('Password updated successfully. Sign in with your new password.');
     });
 
-    // 5. OFFLINE EVALUATION MODE (Explicitly separated from real auth)
-    offlineBtn?.addEventListener('click', () => {
+    // 6. DEMO / OFFLINE EVALUATION MODE (DEV / UNCONFIGURED ONLY)
+    $('offlineModeBtn')?.addEventListener('click', () => {
+        if (!shouldShowOfflineMode({
+            configured: isSupabaseConfigured,
+            isDev: Boolean(import.meta.env?.DEV),
+            isProd: Boolean(import.meta.env?.PROD)
+        })) {
+            return;
+        }
         const selectedRole = $('offlineRoleSelect')?.value || 'Regulatory Affairs Researcher';
-        state.userId = 'LOCAL-PREVIEW';
-        state.email = 'offline-preview@local.pade';
+        state.userId = 'DEMO-LOCAL';
+        state.email = 'demo@local.pade';
         state.userRole = selectedRole;
         state.authMode = 'offline';
         hide('loginModal');
         onAuthenticated();
     });
 
-    // 6. VERIFICATION SUCCESS MODAL CONTINUE (Shown ONLY after real email verification)
+    // 7. VERIFICATION SUCCESS MODAL CONTINUE (Shown ONLY after real email link verification)
     $('continueAfterVerification')?.addEventListener('click', () => {
         hide('verificationSuccessModal');
         hide('loginModal');
         onAuthenticated();
     });
 
-    // 7. SIGN OUT BUTTON
+    // 8. SIGN OUT BUTTON
     $('signOutBtn')?.addEventListener('click', () => signOutSession({ onSignedOut }));
 
-    // 8. PERSISTENT SESSION RESTORE & AUTH STATE LISTENER
-    const client = getSupabaseClient();
-    if (client) {
-        const wasVerificationRedirect = detectVerificationRedirect();
+    // 9. PERSISTENT SESSION RESTORE & AUTH STATE LISTENER
+    if (supabase && isSupabaseConfigured) {
         const wasRecoveryRedirect = detectRecoveryRedirect();
 
-        client.auth.getSession().then(async ({ data }) => {
+        supabase.auth.getSession().then(async ({ data }) => {
             const session = data?.session;
             if (wasRecoveryRedirect) {
                 show('passwordRecoveryModal');
                 return;
             }
             if (session?.user && session.user.email_confirmed_at) {
-                const profile = await fetchUserProfile(client, session.user);
+                const profile = await fetchUserProfile(supabase, session.user);
                 state.userId = profile.id;
                 state.email = profile.email;
                 state.userRole = profile.roleLabel;
                 state.authMode = 'supabase';
-                if (wasVerificationRedirect) {
+                if (pendingVerificationPopup) {
+                    pendingVerificationPopup = false;
                     window.history.replaceState({}, '', '/');
                     show('verificationSuccessModal');
                 } else {
@@ -417,17 +568,22 @@ export function initAuthHandlers({ onAuthenticated, onSignedOut, onSessionRestor
             }
         });
 
-        client.auth.onAuthStateChange(async (event, session) => {
+        supabase.auth.onAuthStateChange(async (event, session) => {
             if (event === 'PASSWORD_RECOVERY') {
                 show('passwordRecoveryModal');
             } else if (event === 'SIGNED_OUT') {
                 stopSessionTimeoutMonitor();
             } else if (event === 'SIGNED_IN' && session?.user?.email_confirmed_at) {
-                const profile = await fetchUserProfile(client, session.user);
+                const profile = await fetchUserProfile(supabase, session.user);
                 state.userId = profile.id;
                 state.email = profile.email;
                 state.userRole = profile.roleLabel;
                 state.authMode = 'supabase';
+                if (pendingVerificationPopup) {
+                    pendingVerificationPopup = false;
+                    window.history.replaceState({}, '', '/');
+                    show('verificationSuccessModal');
+                }
             }
         });
     }

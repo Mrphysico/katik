@@ -7,16 +7,6 @@ CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
 -- Custom Enum Types
 DO $$ BEGIN
-    CREATE TYPE public.user_role AS ENUM (
-        'administrator',
-        'regulatory_affairs_researcher',
-        'scientific_reviewer',
-        'quality_assurance_reviewer',
-        'read_only_user'
-    );
-EXCEPTION WHEN duplicate_object THEN NULL; END $$;
-
-DO $$ BEGIN
     CREATE TYPE public.project_status AS ENUM (
         'Draft',
         'In Progress',
@@ -56,7 +46,14 @@ CREATE TABLE IF NOT EXISTS public.profiles (
     id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
     email text UNIQUE NOT NULL,
     full_name text,
-    role public.user_role NOT NULL DEFAULT 'regulatory_affairs_researcher',
+    role text NOT NULL DEFAULT 'Regulatory Affairs Researcher'
+        CHECK (role IN (
+            'Administrator',
+            'Regulatory Affairs Researcher',
+            'Scientific Reviewer',
+            'Quality Assurance Reviewer',
+            'Read-only User'
+        )),
     organization text,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now()
@@ -315,8 +312,8 @@ BEGIN
     VALUES (
         NEW.id,
         NEW.email,
-        COALESCE(NEW.raw_user_meta_data->>'full_name', split_part(NEW.email, '@', 1)),
-        'regulatory_affairs_researcher'
+        COALESCE(NULLIF(trim(NEW.raw_user_meta_data->>'full_name'), ''), split_part(NEW.email, '@', 1)),
+        'Regulatory Affairs Researcher'
     )
     ON CONFLICT (id) DO NOTHING;
     RETURN NEW;
@@ -331,14 +328,16 @@ CREATE TRIGGER on_auth_user_created
 CREATE OR REPLACE FUNCTION public.prevent_role_self_escalation()
 RETURNS trigger
 LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
 AS $$
 DECLARE
-    caller_role public.user_role;
+    caller_role text;
 BEGIN
     IF NEW.role IS DISTINCT FROM OLD.role THEN
         SELECT role INTO caller_role FROM public.profiles WHERE id = auth.uid();
-        IF caller_role IS DISTINCT FROM 'administrator' THEN
-            RAISE EXCEPTION 'Only administrators may alter user roles.';
+        IF caller_role IS DISTINCT FROM 'Administrator' THEN
+            RAISE EXCEPTION 'Only Administrators may change user roles.';
         END IF;
     END IF;
     RETURN NEW;
