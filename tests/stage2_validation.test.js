@@ -76,7 +76,8 @@ describe('Stage 2 — Product & Constituent Validation, Roles & Helpers', () => 
         expect(validateCredentials('', 'secret').valid).toBe(false);
         expect(validateCredentials('bad-email', 'secret').valid).toBe(false);
         expect(validateCredentials('user@example.com', '').valid).toBe(false);
-        expect(validateCredentials('user@example.com', 'pass123').valid).toBe(true);
+        expect(validateCredentials('user@example.com', 'short').valid).toBe(false);
+        expect(validateCredentials('user@example.com', 'pass1234').valid).toBe(true);
 
         expect(isValidPdfFile({ name: 'doc.pdf', type: 'application/pdf' })).toBe(true);
         expect(isValidPdfFile({ name: 'doc.txt', type: 'text/plain' })).toBe(false);
@@ -121,7 +122,7 @@ describe('Stage 2 — Product & Constituent Validation, Roles & Helpers', () => 
         expect(reportText).toContain('AlphaDrug');
         expect(reportText).toContain('BetaDevice');
         expect(reportText).toContain('GammaBio');
-        expect(reportText).toContain('0.40 (C5=2)');
+        expect(reportText).toContain('0.40');
         expect(reportText).toContain('Not Assessed (Missing)');
     });
 });

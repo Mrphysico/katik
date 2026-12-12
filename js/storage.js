@@ -1,15 +1,18 @@
 /**
- * PADE Supabase Storage & Postgres Persistence Layer
- * Handles private evidence bucket uploads, signed URLs, and Postgres metadata sync
- * with honest local preview fallback when Supabase is unconfigured or unauthenticated.
+ * PADE Supabase Persistence, Storage, Project Lifecycle, JSON/CSV Export-Import,
+ * Backup & Audit Log Layer.
  * Copyright (c) 2026 Atharva Joshi. All Rights Reserved.
  */
 
 import { createClient } from '@supabase/supabase-js';
+import { APP_META, CRITERIA, METHODOLOGY_VERSION, MODULE_INFO } from './config.js';
+import { computeAllResults } from './calculations.js';
+import { createConstituent, createInitialModulesState, createInitialState, state } from './state.js';
 
 export const EVIDENCE_BUCKET = 'pade-evidence';
 
 let cachedClient = null;
+let autosaveTimer = null;
 
 export function hasSupabaseConfig() {
     const url = import.meta.env?.VITE_SUPABASE_URL;
@@ -35,30 +38,62 @@ export function getSupabaseClient() {
 
 export function getStorageStatus() {
     if (hasSupabaseConfig()) {
-        return 'Supabase configured (bucket: pade-evidence; full Auth connects in Stage 4).';
+        return state.authMode === 'supabase'
+            ? 'Connected to Supabase Auth, Postgres (RLS enabled) & private Storage bucket pade-evidence.'
+            : 'Supabase configured. Sign in with a verified account to enable cloud persistence.';
     }
-    return 'Local browser mode (configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env to persist PDFs & metadata to Supabase).';
+    return 'Offline local mode (configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env for Supabase persistence).';
 }
 
 function sanitizeFilename(name) {
     return String(name || 'document.pdf').replace(/[^a-zA-Z0-9._-]/g, '_');
 }
 
-/**
- * Uploads a PDF to Supabase Storage bucket `pade-evidence` and upserts metadata in `public.evidence`.
- * Falls back transparently to local browser storage when unconfigured or not signed in.
- */
+/* ============================================================================
+   AUDIT LOG
+   ============================================================================ */
+
+export async function recordAuditEvent(action, entityTable, entityId = null, details = {}) {
+    const entry = {
+        timestamp: new Date().toISOString(),
+        actorId: state.userId || 'LOCAL-PREVIEW',
+        actorEmail: state.email || 'offline-preview',
+        actorRole: state.userRole,
+        action,
+        entityTable,
+        entityId,
+        details
+    };
+    state.auditLog.push(entry);
+
+    const client = getSupabaseClient();
+    if (client && state.authMode === 'supabase' && state.userId) {
+        await client.from('audit_log').insert({
+            project_id: state.projectId || null,
+            actor_id: state.userId,
+            actor_role: state.userRole,
+            action,
+            entity_table: entityTable,
+            entity_id: entityId,
+            details
+        });
+    }
+    return entry;
+}
+
+/* ============================================================================
+   EVIDENCE & MODULE STORAGE SYNC
+   ============================================================================ */
+
 export async function persistEvidenceToSupabase({ projectId, evidenceRecord, file }) {
     const client = getSupabaseClient();
-    if (!client || !projectId) {
-        return { synced: false, mode: 'local', reason: 'Supabase not configured or project not saved to cloud.' };
+    if (!client || !projectId || state.authMode !== 'supabase') {
+        return { synced: false, mode: 'local', reason: 'Local session or unsaved project.' };
     }
 
     const { data: sessionData } = await client.auth.getSession();
     const user = sessionData?.session?.user;
-    if (!user) {
-        return { synced: false, mode: 'local', reason: 'Authenticated Supabase session required (Stage 4).' };
-    }
+    if (!user) return { synced: false, mode: 'local', reason: 'No active session.' };
 
     let storagePath = evidenceRecord.filePath || null;
     if (file) {
@@ -103,34 +138,25 @@ export async function persistEvidenceToSupabase({ projectId, evidenceRecord, fil
         .from('evidence')
         .upsert(row, { onConflict: 'project_id,evidence_code' });
 
-    if (dbErr) {
-        return { synced: false, mode: 'error', reason: dbErr.message };
-    }
-
+    if (dbErr) return { synced: false, mode: 'error', reason: dbErr.message };
     return { synced: true, mode: 'supabase', storagePath };
 }
 
 export async function getEvidenceSignedPreviewUrl(filePath) {
     const client = getSupabaseClient();
     if (!client || !filePath) return null;
-    const { data, error } = await client.storage
-        .from(EVIDENCE_BUCKET)
-        .createSignedUrl(filePath, 300);
-    if (error) return null;
-    return data?.signedUrl || null;
+    const { data, error } = await client.storage.from(EVIDENCE_BUCKET).createSignedUrl(filePath, 300);
+    return error ? null : data?.signedUrl || null;
 }
 
 export async function persistModuleStatusToSupabase({ projectId, moduleState, moduleMetrics }) {
     const client = getSupabaseClient();
-    if (!client || !projectId) {
+    if (!client || !projectId || state.authMode !== 'supabase') {
         return { synced: false, mode: 'local' };
     }
 
     const { data: sessionData } = await client.auth.getSession();
-    const user = sessionData?.session?.user;
-    if (!user) {
-        return { synced: false, mode: 'local' };
-    }
+    if (!sessionData?.session?.user) return { synced: false, mode: 'local' };
 
     const row = {
         project_id: projectId,
@@ -152,4 +178,574 @@ export async function persistModuleStatusToSupabase({ projectId, moduleState, mo
         .upsert(row, { onConflict: 'project_id,module_code' });
 
     return error ? { synced: false, mode: 'error', reason: error.message } : { synced: true, mode: 'supabase' };
+}
+
+/* ============================================================================
+   PROJECT SAVE, RESTORE, DUPLICATE, DELETE, LIST & AUTOSAVE
+   ============================================================================ */
+
+export async function saveProjectToCloudOrLocal() {
+    const nowIso = new Date().toISOString();
+    const computed = computeAllResults(state);
+    state.computed = computed;
+    state.projectUpdatedAt = nowIso;
+
+    const client = getSupabaseClient();
+    if (!client || state.authMode !== 'supabase' || !state.userId) {
+        // Local session project list store (transient in-memory across workspace session)
+        if (!state.projectId) {
+            state.projectId = `local-${Date.now()}`;
+        }
+        const localRecord = {
+            id: state.projectId,
+            product_name: state.product.name || 'Untitled Local Project',
+            product_category: state.product.category || '—',
+            product_version: state.product.version || '1.0',
+            status: state.projectStatus || 'Draft',
+            created_at: state.product.createdAt,
+            updated_at: nowIso,
+            payload: buildProjectExportPayload(state)
+        };
+        const existingIdx = state.savedProjects.findIndex((p) => p.id === state.projectId);
+        if (existingIdx >= 0) state.savedProjects[existingIdx] = localRecord;
+        else state.savedProjects.unshift(localRecord);
+
+        state.dirty = false;
+        state.lastSavedAt = nowIso;
+        await recordAuditEvent('save_project_local', 'projects', null, { name: localRecord.product_name });
+        return { ok: true, mode: 'local', projectId: state.projectId };
+    }
+
+    try {
+        const projectRow = {
+            ...(state.projectId && !String(state.projectId).startsWith('local-') ? { id: state.projectId } : {}),
+            owner_id: state.userId,
+            product_name: state.product.name || 'Untitled Project',
+            internal_product_id: state.product.internalId || null,
+            product_description: state.product.description || null,
+            product_category: state.product.category || null,
+            intended_use: state.product.intendedUse || 'Pending definition',
+            route_of_administration: state.product.routeOfAdministration || null,
+            dosage_form: state.product.dosageForm || null,
+            site_of_action: state.product.siteOfAction || null,
+            development_stage: state.product.developmentStage || null,
+            target_jurisdictions: state.product.targetJurisdictions || [],
+            product_version: state.product.version || '1.0',
+            software_version: APP_META.version,
+            status: state.projectStatus || 'Draft'
+        };
+
+        const { data: savedProj, error: projErr } = await client
+            .from('projects')
+            .upsert(projectRow)
+            .select()
+            .single();
+
+        if (projErr) return { ok: false, error: projErr.message };
+
+        const projectId = savedProj.id;
+        state.projectId = projectId;
+
+        // Sync Constituents & Criterion Scores
+        for (let i = 0; i < state.constituents.length; i += 1) {
+            const c = state.constituents[i];
+            const { data: savedConst, error: cErr } = await client
+                .from('constituents')
+                .upsert(
+                    {
+                        project_id: projectId,
+                        sort_order: i,
+                        constituent_code: c.id || `CONST-${String.fromCharCode(65 + i)}`,
+                        constituent_type: c.type || 'Drug',
+                        constituent_name: c.name || `Constituent ${i + 1}`,
+                        intended_function: c.intendedFunction || null,
+                        mechanism_of_action: c.mechanismOfAction || null,
+                        therapeutic_contribution: c.therapeuticContribution || null,
+                        role_type: c.role || 'Primary',
+                        quality_attributes: c.qualityAttributes || null,
+                        supporting_evidence: c.supportingEvidence || null,
+                        regulatory_ref: c.regulatoryReference || null
+                    },
+                    { onConflict: 'project_id,constituent_code' }
+                )
+                .select()
+                .single();
+
+            if (cErr) return { ok: false, error: cErr.message };
+
+            const scoreRows = CRITERIA.map((cr) => {
+                const entry = c.criteriaData[cr.id];
+                const scoreVal = Number(entry?.score || 0);
+                return {
+                    project_id: projectId,
+                    constituent_id: savedConst.id,
+                    criterion_code: cr.id,
+                    score: scoreVal,
+                    is_assessed: scoreVal > 0,
+                    scientific_justification: entry?.justification || null,
+                    supporting_doc_name: entry?.supportingDoc || null,
+                    reference_number: entry?.referenceNo || null,
+                    page_number: entry?.pageNo || null,
+                    evidence_date: entry?.evidenceDate || null,
+                    reviewer_name: entry?.reviewer || null,
+                    confidence_level: entry?.confidence || null
+                };
+            });
+            const { error: sErr } = await client
+                .from('criterion_scores')
+                .upsert(scoreRows, { onConflict: 'constituent_id,criterion_code' });
+            if (sErr) return { ok: false, error: sErr.message };
+        }
+
+        // Sync active Weight Config
+        await client.from('weight_configs').insert({
+            project_id: projectId,
+            is_default: state.weightConfig.approvalStatus === 'Default',
+            weights: state.weightConfig.weights,
+            normalized_pmoa_weights: computed.normalizedWeights.pmoaNormalized,
+            reason: state.weightConfig.reason,
+            modified_by: state.userId,
+            approval_status: state.weightConfig.approvalStatus
+        });
+
+        // Sync Module Status
+        for (const code of Object.keys(MODULE_INFO)) {
+            await persistModuleStatusToSupabase({
+                projectId,
+                moduleState: state.modules[code],
+                moduleMetrics: computed.moduleSummary.byModule[code]
+            });
+        }
+
+        // Sync Risks
+        if (state.risks.length) {
+            const riskRows = state.risks.map((r) => ({
+                project_id: projectId,
+                risk_code: r.riskCode,
+                title: r.risk,
+                description: r.description || null,
+                severity: r.severity,
+                probability: r.probability,
+                mitigation: r.mitigation || null,
+                source_type: r.sourceType || 'manual',
+                linked_module: r.linkedModule || null,
+                status: r.status || 'Open',
+                created_by: state.userId
+            }));
+            await client.from('risks').upsert(riskRows, { onConflict: 'project_id,risk_code' });
+        }
+
+        // Sync Twin Scenarios
+        if (state.twin.executed && state.twin.scenarios?.length) {
+            const scenRows = state.twin.scenarios.map((sc) => ({
+                project_id: projectId,
+                scenario_type: sc.type,
+                name: sc.name,
+                initial_assumptions: sc.initialAssumptions,
+                modified_parameters: { detail: sc.modifiedParameters },
+                simulation_method: sc.simulationMethod,
+                input_data: sc.inputData,
+                results: sc.results,
+                limitations: sc.limitations,
+                methodology_version: METHODOLOGY_VERSION,
+                executed_by: state.userId
+            }));
+            await client.from('scenarios').insert(scenRows);
+        }
+
+        // Sync Assessment History Snapshots
+        for (const snap of state.assessmentHistory) {
+            await client.from('assessments').upsert(
+                {
+                    project_id: projectId,
+                    assessment_code: snap.id,
+                    methodology_version: snap.methodologyVersion || METHODOLOGY_VERSION,
+                    software_version: APP_META.version,
+                    status: snap.status || 'Draft',
+                    computed_results: snap.computedResults || computed,
+                    snapshot_state: snap.snapshotState || buildProjectExportPayload(state),
+                    created_by: state.userId
+                },
+                { onConflict: 'project_id,assessment_code' }
+            );
+        }
+
+        state.dirty = false;
+        state.lastSavedAt = nowIso;
+        await recordAuditEvent('save_project', 'projects', projectId, { name: projectRow.product_name });
+        return { ok: true, mode: 'supabase', projectId };
+    } catch (err) {
+        return { ok: false, error: err?.message || 'Unexpected error saving project.' };
+    }
+}
+
+export async function listProjects() {
+    const client = getSupabaseClient();
+    if (!client || state.authMode !== 'supabase') {
+        return { ok: true, projects: state.savedProjects, mode: 'local' };
+    }
+    const { data, error } = await client
+        .from('projects')
+        .select('id, product_name, internal_product_id, product_category, product_version, status, created_at, updated_at')
+        .order('updated_at', { ascending: false });
+
+    if (error) return { ok: false, error: error.message, projects: [] };
+    state.savedProjects = data || [];
+    return { ok: true, projects: state.savedProjects, mode: 'supabase' };
+}
+
+export async function restoreProjectById(projectId) {
+    const client = getSupabaseClient();
+    if (!client || state.authMode !== 'supabase' || String(projectId).startsWith('local-')) {
+        const local = state.savedProjects.find((p) => p.id === projectId);
+        if (!local?.payload) return { ok: false, error: 'Saved local project not found.' };
+        applyImportedPayload(local.payload);
+        state.projectId = local.id;
+        state.dirty = false;
+        return { ok: true, mode: 'local' };
+    }
+
+    try {
+        const { data: proj, error: pErr } = await client
+            .from('projects')
+            .select('*')
+            .eq('id', projectId)
+            .single();
+        if (pErr || !proj) return { ok: false, error: pErr?.message || 'Project not found.' };
+
+        const [constRes, scoresRes, weightsRes, evRes, modRes, risksRes, assessRes] = await Promise.all([
+            client.from('constituents').select('*').eq('project_id', projectId).order('sort_order'),
+            client.from('criterion_scores').select('*').eq('project_id', projectId),
+            client.from('weight_configs').select('*').eq('project_id', projectId).order('created_at', { ascending: false }).limit(1),
+            client.from('evidence').select('*').eq('project_id', projectId),
+            client.from('module_status').select('*').eq('project_id', projectId),
+            client.from('risks').select('*').eq('project_id', projectId).order('risk_code'),
+            client.from('assessments').select('*').eq('project_id', projectId).order('created_at')
+        ]);
+
+        state.projectId = proj.id;
+        state.projectStatus = proj.status;
+        state.projectUpdatedAt = proj.updated_at;
+        state.product = {
+            name: proj.product_name || '',
+            internalId: proj.internal_product_id || '',
+            description: proj.product_description || '',
+            category: proj.product_category || '',
+            intendedUse: proj.intended_use || '',
+            routeOfAdministration: proj.route_of_administration || '',
+            dosageForm: proj.dosage_form || '',
+            siteOfAction: proj.site_of_action || '',
+            developmentStage: proj.development_stage || '',
+            targetJurisdictions: proj.target_jurisdictions || [],
+            version: proj.product_version || '1.0',
+            createdAt: proj.created_at
+        };
+
+        const scoreByConst = new Map();
+        (scoresRes.data || []).forEach((s) => {
+            if (!scoreByConst.has(s.constituent_id)) scoreByConst.set(s.constituent_id, {});
+            scoreByConst.get(s.constituent_id)[s.criterion_code] = s;
+        });
+
+        state.constituents = (constRes.data || []).map((c, idx) => {
+            const base = createConstituent(idx);
+            base.id = c.constituent_code;
+            base.type = c.constituent_type;
+            base.name = c.constituent_name;
+            base.intendedFunction = c.intended_function || '';
+            base.mechanismOfAction = c.mechanism_of_action || '';
+            base.therapeuticContribution = c.therapeutic_contribution || '';
+            base.role = c.role_type || 'Primary';
+            base.qualityAttributes = c.quality_attributes || '';
+            base.supportingEvidence = c.supporting_evidence || '';
+            base.regulatoryReference = c.regulatory_ref || '';
+
+            const cScores = scoreByConst.get(c.id) || {};
+            CRITERIA.forEach((cr) => {
+                const row = cScores[cr.id];
+                if (row) {
+                    base.criteriaData[cr.id] = {
+                        score: Number(row.score || 0),
+                        justification: row.scientific_justification || '',
+                        supportingDoc: row.supporting_doc_name || '',
+                        referenceNo: row.reference_number || '',
+                        pageNo: row.page_number || '',
+                        evidenceDate: row.evidence_date || '',
+                        reviewer: row.reviewer_name || '',
+                        confidence: row.confidence_level || ''
+                    };
+                }
+            });
+            return base;
+        });
+        while (state.constituents.length < 2) {
+            state.constituents.push(createConstituent(state.constituents.length));
+        }
+
+        const latestWeight = weightsRes.data?.[0];
+        if (latestWeight) {
+            state.weightConfig.weights = latestWeight.weights;
+            state.weightConfig.reason = latestWeight.reason;
+            state.weightConfig.approvalStatus = latestWeight.approval_status;
+            state.weightConfig.modifiedAt = latestWeight.created_at;
+        }
+
+        state.evidenceItems = (evRes.data || []).map((e) => ({
+            evidenceCode: e.evidence_code,
+            moduleCode: e.module_code,
+            checklistItemKey: e.checklist_item_key || '',
+            documentTitle: e.document_title,
+            documentType: e.document_type,
+            classification: e.evidence_classification,
+            version: e.version,
+            documentDate: e.document_date || '',
+            source: e.source || '',
+            author: e.author || '',
+            reviewer: e.reviewer || '',
+            status: e.status,
+            filePath: e.file_path,
+            fileName: e.file_name || '',
+            fileSize: e.file_size || 0,
+            fileHashSha256: e.file_hash_sha256 || '',
+            reference: e.citation_reference || '',
+            localFile: null,
+            traceability: {
+                module: e.module_code,
+                criterion: e.linked_criterion || '',
+                qualityAttribute: e.linked_quality_attribute || '',
+                risk: e.linked_risk_ref || '',
+                conclusion: e.linked_conclusion || ''
+            },
+            updatedAt: e.updated_at
+        }));
+        state.evidenceCounter = state.evidenceItems.length;
+
+        const freshMods = createInitialModulesState();
+        (modRes.data || []).forEach((m) => {
+            if (freshMods[m.module_code]) {
+                freshMods[m.module_code] = {
+                    code: m.module_code,
+                    scientificJustification: m.scientific_justification || '',
+                    reviewerComments: m.reviewer_comments || '',
+                    approvalStatus: m.approval_status || 'Draft',
+                    lastModifiedAt: m.last_modified_at
+                };
+            }
+        });
+        state.modules = freshMods;
+
+        state.risks = (risksRes.data || []).map((r) => ({
+            riskCode: r.risk_code,
+            risk: r.title,
+            description: r.description || '',
+            severity: r.severity,
+            probability: r.probability,
+            mitigation: r.mitigation || '',
+            linkedModule: r.linked_module || '',
+            status: r.status || 'Open',
+            sourceType: r.source_type || 'manual'
+        }));
+        state.riskCounter = state.risks.length;
+
+        state.assessmentHistory = (assessRes.data || []).map((a) => ({
+            id: a.assessment_code,
+            date: new Date(a.created_at).toLocaleString(),
+            methodologyVersion: a.methodology_version,
+            primaryContributor: a.computed_results?.primaryContributor || '—',
+            primaryScore: a.computed_results?.primaryScore ?? null,
+            rci: a.computed_results?.rci ?? 0,
+            pci: a.computed_results?.pci ?? 0,
+            status: a.status,
+            computedResults: a.computed_results,
+            snapshotState: a.snapshot_state
+        }));
+
+        state.computed = computeAllResults(state);
+        state.dirty = false;
+        state.lastSavedAt = proj.updated_at;
+        return { ok: true, mode: 'supabase' };
+    } catch (err) {
+        return { ok: false, error: err?.message || 'Unable to restore project.' };
+    }
+}
+
+export async function duplicateCurrentProject() {
+    const nowIso = new Date().toISOString();
+    state.projectId = null;
+    state.product.name = state.product.name ? `Copy of ${state.product.name}` : 'Copy of PADE Project';
+    state.product.createdAt = nowIso;
+    state.projectStatus = 'Draft';
+    state.assessmentHistory = [];
+    const res = await saveProjectToCloudOrLocal();
+    await recordAuditEvent('duplicate_project', 'projects', null, { name: state.product.name });
+    return res;
+}
+
+export async function deleteProjectById(projectId) {
+    const client = getSupabaseClient();
+    if (!client || state.authMode !== 'supabase' || String(projectId).startsWith('local-')) {
+        state.savedProjects = state.savedProjects.filter((p) => p.id !== projectId);
+        if (state.projectId === projectId) state.projectId = null;
+        return { ok: true, mode: 'local' };
+    }
+
+    const { error } = await client.from('projects').delete().eq('id', projectId);
+    if (error) return { ok: false, error: error.message };
+    state.savedProjects = state.savedProjects.filter((p) => p.id !== projectId);
+    if (state.projectId === projectId) state.projectId = null;
+    return { ok: true, mode: 'supabase' };
+}
+
+export function scheduleAutosave(onAutosaveComplete) {
+    state.dirty = true;
+    state.projectUpdatedAt = new Date().toISOString();
+    if (!state.autosaveEnabled) return;
+    if (autosaveTimer) clearTimeout(autosaveTimer);
+    autosaveTimer = setTimeout(async () => {
+        if (!state.inWorkspace) return;
+        if (!state.product.name?.trim()) return;
+        const result = await saveProjectToCloudOrLocal();
+        onAutosaveComplete?.(result);
+    }, 2500);
+}
+
+/* ============================================================================
+   PORTABLE JSON & CSV EXPORT / IMPORT / BACKUP
+   ============================================================================ */
+
+export function buildProjectExportPayload(targetState = state) {
+    const computed = computeAllResults(targetState);
+    return {
+        schema: 'PADE-PROJECT-1.0',
+        software: APP_META.productBanner,
+        softwareVersion: APP_META.version,
+        methodologyVersion: METHODOLOGY_VERSION,
+        exportedAt: new Date().toISOString(),
+        projectStatus: targetState.projectStatus,
+        product: { ...targetState.product },
+        constituents: structuredClone(targetState.constituents),
+        weightConfig: structuredClone(targetState.weightConfig),
+        modules: structuredClone(targetState.modules),
+        evidenceItems: (targetState.evidenceItems || []).map(({ localFile, ...rest }) => rest),
+        risks: structuredClone(targetState.risks || []),
+        assessmentHistory: (targetState.assessmentHistory || []).map((a) => ({
+            id: a.id,
+            date: a.date,
+            methodologyVersion: a.methodologyVersion,
+            primaryContributor: a.primaryContributor,
+            primaryScore: a.primaryScore,
+            rci: a.rci,
+            pci: a.pci,
+            status: a.status
+        })),
+        computedSummary: {
+            primaryContributor: computed.primaryContributor,
+            primaryScore: computed.primaryScore,
+            rci: computed.rci,
+            pci: computed.pci,
+            pmoaConfidence: computed.pmoaConfidence,
+            moduleCoverage: computed.moduleCoverage
+        }
+    };
+}
+
+export function validateAndParseImportedProject(jsonString) {
+    let parsed;
+    try {
+        parsed = JSON.parse(jsonString);
+    } catch {
+        return { valid: false, error: 'Invalid JSON file format.' };
+    }
+    if (!parsed || typeof parsed !== 'object') {
+        return { valid: false, error: 'Imported payload must be a JSON object.' };
+    }
+    if (parsed.schema !== 'PADE-PROJECT-1.0' || !parsed.product || !Array.isArray(parsed.constituents)) {
+        return {
+            valid: false,
+            error: 'Unrecognized project schema. Please import a PADE-PROJECT-1.0 JSON export file.'
+        };
+    }
+    if (parsed.constituents.length < 2) {
+        return { valid: false, error: 'Imported project must contain at least 2 constituents.' };
+    }
+    return { valid: true, payload: parsed };
+}
+
+export function applyImportedPayload(payload) {
+    const fresh = createInitialState();
+    state.projectId = null;
+    state.projectStatus = payload.projectStatus || 'Draft';
+    state.product = { ...fresh.product, ...(payload.product || {}) };
+    state.constituents = payload.constituents.map((c, idx) => ({
+        ...createConstituent(idx),
+        ...c
+    }));
+    state.weightConfig = payload.weightConfig || fresh.weightConfig;
+    state.modules = { ...fresh.modules, ...(payload.modules || {}) };
+    state.evidenceItems = (payload.evidenceItems || []).map((e) => ({ ...e, localFile: null }));
+    state.evidenceCounter = state.evidenceItems.length;
+    state.risks = payload.risks || [];
+    state.riskCounter = state.risks.length;
+    state.assessmentHistory = payload.assessmentHistory || [];
+    state.computed = computeAllResults(state);
+    state.twin.executed = false;
+    state.dirty = true;
+}
+
+function csvEscape(val) {
+    const str = String(val ?? '');
+    if (/[",\n\r]/.test(str)) {
+        return `"${str.replace(/"/g, '""')}"`;
+    }
+    return str;
+}
+
+export function buildProjectCsv(targetState = state) {
+    const computed = computeAllResults(targetState);
+    const lines = [];
+    const pushRow = (arr) => lines.push(arr.map(csvEscape).join(','));
+
+    pushRow(['Section', 'Item', 'Value 1', 'Value 2', 'Value 3', 'Notes']);
+    pushRow(['Product', 'Product Name', targetState.product.name, targetState.product.category, targetState.product.version, targetState.product.intendedUse]);
+    pushRow(['Indices', 'Summary', `Primary: ${computed.primaryContributor}`, `PMOA-CI: ${Math.round(computed.pmoaConfidence)}%`, `RCI: ${Math.round(computed.rci)}`, `PCI: ${Math.round(computed.pci)}`]);
+
+    computed.constituentResults.forEach((cr) => {
+        pushRow([
+            'Constituent',
+            cr.name,
+            cr.type,
+            `PMOA P: ${cr.pmoaScore === null ? 'Not Assessed' : cr.pmoaScore.toFixed(2)}`,
+            `Risk R: ${cr.riskScore === null ? 'Not Assessed' : cr.riskScore.toFixed(2)}`,
+            `Missing: ${cr.missingCriteria.join(';') || 'None'}`
+        ]);
+    });
+
+    Object.values(computed.moduleSummary.byModule).forEach((m) => {
+        pushRow([
+            'Module',
+            m.moduleCode,
+            m.title,
+            `${Math.round(m.completenessPct)}% Accepted`,
+            `Pending:${m.pendingCount} Rej:${m.rejectedCount} Miss:${m.missingCount}`,
+            targetState.modules[m.moduleCode]?.approvalStatus || 'Draft'
+        ]);
+    });
+
+    (targetState.risks || []).forEach((r) => {
+        pushRow(['Risk', r.riskCode, r.risk, r.severity, r.probability, r.mitigation]);
+    });
+
+    return lines.join('\n');
+}
+
+export function buildWorkspaceBackupPayload(targetState = state) {
+    return {
+        backupSchema: 'PADE-WORKSPACE-BACKUP-1.0',
+        exportedAt: new Date().toISOString(),
+        software: APP_META.productBanner,
+        copyright: APP_META.copyrightNotice,
+        activeProject: buildProjectExportPayload(targetState),
+        savedProjects: targetState.savedProjects,
+        auditLog: targetState.auditLog
+    };
 }

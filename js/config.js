@@ -41,6 +41,26 @@ export const APP_META = Object.freeze({
     ]
 });
 
+export const SESSION_TIMEOUT_MS = 30 * 60 * 1000; // 30 minutes inactivity timeout
+export const SESSION_WARNING_MS = 28 * 60 * 1000; // Warning 2 minutes before expiry
+export const AUTOSAVE_DEBOUNCE_MS = 2500;
+
+export const RISK_SEVERITIES = Object.freeze(['Low', 'Medium', 'High', 'Critical']);
+export const RISK_PROBABILITIES = Object.freeze(['Low', 'Medium', 'High']);
+export const RISK_STATUSES = Object.freeze(['Open', 'Mitigated', 'Closed']);
+
+export const ROLE_DB_TO_LABEL = Object.freeze({
+    administrator: 'Administrator',
+    regulatory_affairs_researcher: 'Regulatory Affairs Researcher',
+    scientific_reviewer: 'Scientific Reviewer',
+    quality_assurance_reviewer: 'Quality Assurance Reviewer',
+    read_only_user: 'Read-only User'
+});
+
+export const ROLE_LABEL_TO_DB = Object.freeze(
+    Object.fromEntries(Object.entries(ROLE_DB_TO_LABEL).map(([k, v]) => [v, k]))
+);
+
 export const USER_ROLES = Object.freeze([
     'Administrator',
     'Regulatory Affairs Researcher',
@@ -420,15 +440,24 @@ export const PATHWAY_BASELINES = Object.freeze([
 export const RELEASES = Object.freeze([
     {
         version: '1.0.0',
-        stageLabel: 'Stage 3 — PA-ITD M0–M6 Modules & Evidence Management Engine',
+        stageLabel: 'Stage 4 — Full Auth, Digital Twin, 10-Page PDFs & Data Management',
         date: '12 December 2026',
         status: 'Current',
         highlights: [
-            'Renamed and expanded M0–M6 modules per PA-ITD specification with per-module overviews, module-specific required-document checklists, scientific justification, reviewer comments, approval status, last-modified timestamp, and per-module report export.',
-            'Replaced file-presence percentage math with checklist-driven completion calculation displaying Completed (Accepted), Pending (Uploaded / Under review / Requires revision), Rejected, and Missing counts separately.',
-            'Implemented full Evidence Management Engine collecting all 12 metadata parameters (Evidence ID, title, document type, module, version, date, source, author, reviewer, status, client-side Web Crypto SHA-256 file hash, reference).',
-            'Added 9 evidence classifications, 7 evidence lifecycle statuses, and 5-way traceability (module, PMOA criterion, quality attribute, risk, assessment conclusion).',
-            'Added in-app PDF preview, metadata editing modal, evidence search/filter, and Supabase Storage + Postgres sync helpers (with transparent local preview fallback when unconfigured).'
+            'Implemented Supabase Authentication (registration with genuine email verification, login, password reset, persistent sessions, inactivity timeout) and Postgres/RLS role enforcement across 5 user roles.',
+            'Upgraded workspace header displaying User ID, current project, creation/modification timestamps, software version, project status, and saved assessments count.',
+            'Upgraded Digital Regulatory Twin with Data Acquisition summary, Evidence Harmonization (duplicate, conflict, gap, consistency, and source reliability checks), user-entered Risk Register (no hard-coded risks), and 3 scenarios (Baseline, Evidence-gap, Regulatory-change) outputting Scenario Impact Score, Evidence-Gap Count, Risk Signal, and Readiness Signal (conceptual/experimental).',
+            'Implemented 10-page Full Assessment PDF and dedicated Evidence Traceability PDF downloads via jsPDF with SHA-256 integrity verification hash (explicitly not a digital signature), Report ID, PADE logo, copyright notice, and USFDA disclaimer.',
+            'Implemented project Save, Autosave, Restore, Duplicate, Delete (with confirmation), JSON/CSV Export, JSON Import, Search, Notifications, Version History snapshots, Audit Log, and Backup Export.'
+        ]
+    },
+    {
+        version: '1.0.0-stage3',
+        stageLabel: 'Stage 3 — PA-ITD M0–M6 Modules & Evidence Management Engine',
+        date: '12 December 2026',
+        status: 'Completed',
+        highlights: [
+            'M0–M6 spec renaming, checklists, checklist-only completion math, 12-field evidence metadata with client-side SHA-256 hashing, 9 classifications, 7 statuses, 5-way traceability, PDF preview, metadata editing, and Supabase schema.'
         ]
     },
     {
@@ -476,6 +505,7 @@ export const SOFTWARE_CREDITS = Object.freeze({
     ],
     externalLibraries: [
         { name: '@supabase/supabase-js', version: '^2.120.0', license: 'MIT License', role: 'Official Supabase JavaScript client for Auth, Postgres, and Storage.', url: 'https://supabase.com' },
+        { name: 'jspdf', version: '^4.2.1', license: 'MIT License', role: 'Client-side PDF generation for 10-page Full Assessment and Evidence Traceability reports.', url: 'https://github.com/parallax/jsPDF' },
         { name: 'Vite', version: '^6.0.5', license: 'MIT License', role: 'Development server and static production bundler (devDependency).', url: 'https://vite.dev' },
         { name: 'Vitest', version: '^2.1.8', license: 'MIT License', role: 'Automated unit test runner (devDependency).', url: 'https://vitest.dev' },
         { name: 'jsdom', version: '^25.0.1', license: 'MIT License', role: 'DOM test environment for Vitest (devDependency).', url: 'https://github.com/jsdom/jsdom' }

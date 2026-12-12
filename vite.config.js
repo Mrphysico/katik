@@ -5,7 +5,15 @@ export default defineConfig({
   publicDir: 'public',
   build: {
     outDir: 'dist',
-    emptyOutDir: true
+    emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          vendor_supabase: ['@supabase/supabase-js'],
+          vendor_pdf: ['jspdf']
+        }
+      }
+    }
   },
   test: {
     environment: 'jsdom',

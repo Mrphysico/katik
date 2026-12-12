@@ -61,8 +61,16 @@ export function createInitialState() {
     const nowIso = new Date().toISOString();
     return {
         projectId: null,
+        projectStatus: 'Draft',
+        projectUpdatedAt: nowIso,
+        userId: null,
         email: '',
         userRole: 'Regulatory Affairs Researcher',
+        authMode: 'unauthenticated', // 'supabase' | 'offline' | 'unauthenticated'
+        dirty: false,
+        lastSavedAt: null,
+        autosaveEnabled: true,
+
         publicView: 'home',
         inWorkspace: false,
         inThankYou: false,
@@ -104,19 +112,33 @@ export function createInitialState() {
         evidenceCounter: 0,
         evidenceSearchQuery: '',
 
+        /**
+         * User-entered structured Risk Register (no hard-coded default risks).
+         */
+        risks: [],
+        riskCounter: 0,
+
         reviewStatus: 'Draft',
         assessmentHistory: [],
+        savedProjects: [],
+        projectSearchQuery: '',
+        auditLog: [],
         computed: null,
 
         twin: {
             executed: false,
-            mean: 0,
-            median: 0,
-            p90: 0,
-            signal: '—',
-            pathways: []
+            executedAt: null,
+            dataAcquisition: null,
+            harmonization: null,
+            scenarios: [],
+            params: {
+                evidenceGapPenalty: 15,
+                regulatoryChangeFactor: 1.25
+            },
+            signal: '—'
         },
 
+        lastReportMeta: null,
         methodologyVersion: METHODOLOGY_VERSION
     };
 }

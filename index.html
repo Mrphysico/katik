@@ -114,59 +114,152 @@
     </div>
 
     <!-- =========================================================
-         LOGIN MODAL
+         AUTHENTICATION MODAL (SIGN IN, REGISTER, PASSWORD RESET)
     ========================================================= -->
     <div id="loginModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="loginModalTitle">
         <div class="modal">
-            <button id="closeLogin" class="close-btn" type="button" aria-label="Close login modal">×</button>
-            <h2 id="loginModalTitle">Enter PADE Workspace</h2>
-            <p class="modal-subtitle">
-                Enter your workspace credentials. Stage 4 replaces this local preview login with
-                genuine Supabase email verification and server-enforced roles.
+            <button id="closeLogin" class="close-btn" type="button" aria-label="Close authentication modal">×</button>
+            <h2 id="loginModalTitle">PADE Workspace Access</h2>
+            <p id="authConfigNotice" class="modal-subtitle">
+                Sign in with your verified account.
             </p>
 
+            <div class="auth-tabs" role="tablist">
+                <button id="authTab-signin" class="auth-tab active" type="button" role="tab">Sign In</button>
+                <button id="authTab-register" class="auth-tab" type="button" role="tab">Register</button>
+                <button id="authTab-reset" class="auth-tab" type="button" role="tab">Reset Password</button>
+            </div>
+
             <div id="loginError" class="alert danger hidden" role="alert"></div>
+            <div id="loginInfo" class="alert good hidden" role="status"></div>
 
-            <div class="field">
-                <label for="loginEmail">Email</label>
-                <input id="loginEmail" type="email" autocomplete="email" placeholder="researcher@example.com">
+            <!-- SIGN IN -->
+            <div id="authPanel-signin">
+                <div class="field">
+                    <label for="loginEmail">Email</label>
+                    <input id="loginEmail" type="email" autocomplete="email" placeholder="researcher@example.com">
+                </div>
+                <div class="field">
+                    <label for="loginPassword">Password</label>
+                    <input id="loginPassword" type="password" autocomplete="current-password" placeholder="••••••••">
+                </div>
+                <button id="loginSubmitBtn" class="primary-btn" style="width:100%" type="button">
+                    Sign In to PADE →
+                </button>
             </div>
 
-            <div class="field">
-                <label for="loginPassword">Password</label>
-                <input id="loginPassword" type="password" autocomplete="current-password" placeholder="••••••••">
+            <!-- REGISTER -->
+            <div id="authPanel-register" class="hidden">
+                <div class="field">
+                    <label for="regFullName">Full Name</label>
+                    <input id="regFullName" type="text" autocomplete="name" placeholder="Dr. A. Researcher">
+                </div>
+                <div class="field">
+                    <label for="regEmail">Email</label>
+                    <input id="regEmail" type="email" autocomplete="email" placeholder="researcher@example.com">
+                </div>
+                <div class="field">
+                    <label for="regPassword">Password (min 8 chars)</label>
+                    <input id="regPassword" type="password" autocomplete="new-password" placeholder="••••••••">
+                </div>
+                <div class="field">
+                    <label for="regConfirmPassword">Confirm Password</label>
+                    <input id="regConfirmPassword" type="password" autocomplete="new-password" placeholder="••••••••">
+                </div>
+                <button id="registerSubmitBtn" class="primary-btn" style="width:100%" type="button">
+                    Create Account &amp; Send Verification Email →
+                </button>
             </div>
 
-            <div class="field">
-                <label for="loginRole">Workspace Role (Stage 2 Preview)</label>
-                <select id="loginRole">
-                    <option value="Regulatory Affairs Researcher" selected>Regulatory Affairs Researcher</option>
-                    <option value="Administrator">Administrator</option>
-                    <option value="Scientific Reviewer">Scientific Reviewer</option>
-                    <option value="Quality Assurance Reviewer">Quality Assurance Reviewer</option>
-                    <option value="Read-only User">Read-only User</option>
-                </select>
+            <!-- PASSWORD RESET -->
+            <div id="authPanel-reset" class="hidden">
+                <div class="field">
+                    <label for="resetEmail">Registered Email</label>
+                    <input id="resetEmail" type="email" autocomplete="email" placeholder="researcher@example.com">
+                </div>
+                <button id="resetSubmitBtn" class="primary-btn" style="width:100%" type="button">
+                    Send Password Reset Link →
+                </button>
             </div>
 
-            <button id="loginSubmitBtn" class="primary-btn" style="width:100%" type="button">
-                Enter PADE →
+            <!-- OFFLINE MODE FALLBACK (ONLY WHEN SUPABASE KEYS ARE NOT CONFIGURED) -->
+            <div id="offlineModeSection" style="margin-top:18px;padding-top:14px;border-top:1px dashed var(--line)">
+                <div class="field" style="margin-bottom:10px">
+                    <label for="offlineRoleSelect">Offline Evaluation Role (Local Session Only)</label>
+                    <select id="offlineRoleSelect">
+                        <option value="Regulatory Affairs Researcher" selected>Regulatory Affairs Researcher</option>
+                        <option value="Administrator">Administrator</option>
+                        <option value="Scientific Reviewer">Scientific Reviewer</option>
+                        <option value="Quality Assurance Reviewer">Quality Assurance Reviewer</option>
+                        <option value="Read-only User">Read-only User</option>
+                    </select>
+                </div>
+                <button id="offlineModeBtn" class="secondary-btn" style="width:100%" type="button">
+                    Continue in Offline Evaluation Mode (No Auth)
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         VERIFICATION CONFIRMATION MODAL (SHOWN ONLY AFTER REAL EMAIL VERIFICATION)
+    ========================================================= -->
+    <div id="verificationSuccessModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="verifModalTitle">
+        <div class="modal" style="text-align:center">
+            <div class="check" style="margin:0 auto 18px" aria-hidden="true">✓</div>
+            <h2 id="verifModalTitle">Email Verified Successfully</h2>
+            <p class="modal-subtitle" style="margin-bottom:20px">
+                Your email address has been verified by Supabase Authentication. Your persistent PADE session is now active.
+            </p>
+            <button id="continueAfterVerification" class="primary-btn" style="width:100%" type="button">
+                Continue to PADE Workspace →
             </button>
         </div>
     </div>
 
     <!-- =========================================================
-         VERIFICATION CONFIRMATION MODAL
+         PASSWORD RECOVERY CONFIRMATION MODAL
     ========================================================= -->
-    <div id="verificationSuccessModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="verifModalTitle">
-        <div class="modal" style="text-align:center">
-            <div class="check" style="margin:0 auto 18px" aria-hidden="true">✓</div>
-            <h2 id="verifModalTitle">Workspace Session Ready</h2>
-            <p class="modal-subtitle" style="margin-bottom:20px">
-                Credentials accepted for this local session. Continue to Product &amp; Constituents setup.
+    <div id="passwordRecoveryModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="recoveryTitle">
+        <div class="modal">
+            <h2 id="recoveryTitle">Set New Password</h2>
+            <p class="modal-subtitle">Enter your new password to complete account recovery.</p>
+            <div id="recoveryError" class="alert danger hidden" role="alert"></div>
+            <div class="field">
+                <label for="recoveryNewPassword">New Password (min 8 chars)</label>
+                <input id="recoveryNewPassword" type="password" autocomplete="new-password">
+            </div>
+            <div class="field">
+                <label for="recoveryConfirmPassword">Confirm New Password</label>
+                <input id="recoveryConfirmPassword" type="password" autocomplete="new-password">
+            </div>
+            <button id="saveNewPasswordBtn" class="primary-btn" style="width:100%" type="button">Update Password</button>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         CONFIRM DELETE MODAL & SESSION TIMEOUT WARNING MODAL
+    ========================================================= -->
+    <div id="confirmDeleteModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+        <div class="modal">
+            <h2 id="deleteModalTitle">Confirm Project Deletion</h2>
+            <p id="deleteModalMessage" class="modal-subtitle"></p>
+            <div class="section-actions">
+                <button id="cancelDeleteBtn" class="btn" type="button">Cancel</button>
+                <button id="confirmDeleteBtn" class="btn danger" type="button">Delete Permanently</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="sessionWarningModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="sessionWarnTitle">
+        <div class="modal">
+            <h2 id="sessionWarnTitle">Session Inactivity Warning</h2>
+            <p class="modal-subtitle">
+                Your session has been inactive and will lock automatically in 2 minutes to prevent unauthorized access.
             </p>
-            <button id="continueAfterVerification" class="primary-btn" style="width:100%" type="button">
-                Continue to PADE →
-            </button>
+            <div class="section-actions">
+                <button id="staySignedInBtn" class="primary-btn" type="button">Keep Session Active</button>
+            </div>
         </div>
     </div>
 
@@ -329,6 +422,7 @@
                     </div>
 
                     <div class="side-menu">
+                        <button data-page="projects" type="button">00 • Projects &amp; Data</button>
                         <button data-page="setup" class="active" type="button">01 • Product &amp; Constituents</button>
                         <button data-page="matrix" type="button">02 • C1–C5 Matrix &amp; Weights</button>
                         <button data-page="assessment" type="button">03 • AW-PMOA Assessment</button>
@@ -357,8 +451,9 @@
                             <p id="pageSubtitle">Complete product identity and configure two or more constituents.</p>
                         </div>
                         <div class="status-group">
-                            <span class="nav-badge" id="sessionUserEmail">Guest Session</span>
-                            <label class="sr-only" for="activeRoleSwitcher">Switch preview role</label>
+                            <button id="saveProjectTopBtn" class="btn small primary" type="button">Save Project</button>
+                            <span class="nav-badge" id="autosaveBadge">Unsaved</span>
+                            <label class="sr-only" for="activeRoleSwitcher">Workspace role</label>
                             <select id="activeRoleSwitcher" class="nav-badge" style="background:#091628;color:#dce6f5" title="Workspace role">
                                 <option value="Regulatory Affairs Researcher">Role: Regulatory Affairs Researcher</option>
                                 <option value="Administrator">Role: Administrator</option>
@@ -366,9 +461,75 @@
                                 <option value="Quality Assurance Reviewer">Role: Quality Assurance Reviewer</option>
                                 <option value="Read-only User">Role: Read-only User</option>
                             </select>
-                            <div class="status">● PADE SESSION ACTIVE</div>
+                            <button id="signOutBtn" class="btn small" type="button">Sign Out</button>
                         </div>
                     </div>
+
+                    <!-- WORKSPACE METADATA HEADER BAR (Section 3.3) -->
+                    <div id="workspaceMetaBar" class="workspace-meta-bar" aria-label="Workspace metadata">
+                        <div class="workspace-meta-item"><small>User ID &amp; Email</small><strong id="metaUserId">—</strong></div>
+                        <div class="workspace-meta-item"><small>Current Project</small><strong id="metaCurrentProject">Unsaved Draft</strong></div>
+                        <div class="workspace-meta-item"><small>Project Created</small><strong id="metaCreatedDate">—</strong></div>
+                        <div class="workspace-meta-item"><small>Last Modified</small><strong id="metaModifiedDate">—</strong></div>
+                        <div class="workspace-meta-item"><small>Software Version</small><strong id="metaSoftwareVersion">1.0.0</strong></div>
+                        <div class="workspace-meta-item"><small>Project Status</small><strong id="metaProjectStatus">Draft</strong></div>
+                        <div class="workspace-meta-item"><small>Saved Assessments</small><strong id="metaSavedAssessments">0</strong></div>
+                    </div>
+
+                    <div id="workspaceErrorBanner" class="alert danger hidden" role="alert"></div>
+                    <div id="workspaceNotificationsBar" class="alert warn hidden" role="status"></div>
+
+                    <!-- 00 PROJECTS & DATA MANAGEMENT -->
+                    <section id="page-projects" class="page" aria-labelledby="projectsHeading">
+                        <div class="card">
+                            <div class="constituent-toolbar">
+                                <div>
+                                    <h3 id="projectsHeading">Projects, Backups &amp; Data Management</h3>
+                                    <p class="card-sub" style="margin-bottom:0">
+                                        Save, autosave, restore, duplicate, delete (with confirmation), export/import JSON or CSV, and inspect version &amp; audit logs.
+                                    </p>
+                                </div>
+                                <div style="display:flex;gap:8px;flex-wrap:wrap">
+                                    <button id="saveProjectBtn" class="btn primary small" type="button">Save Project</button>
+                                    <button id="duplicateProjectBtn" class="btn small" type="button">Duplicate Project</button>
+                                    <button id="exportJsonBtn" class="btn small ghost" type="button">Export JSON</button>
+                                    <button id="exportCsvBtn" class="btn small ghost" type="button">Export CSV</button>
+                                    <label class="btn small" style="margin:0;cursor:pointer">
+                                        Import JSON
+                                        <input id="importProjectInput" type="file" accept=".json,application/json" style="display:none">
+                                    </label>
+                                    <button id="downloadBackupBtn" class="btn small green" type="button">Download Backup</button>
+                                </div>
+                            </div>
+
+                            <div class="search-bar" style="margin-top:14px">
+                                <label class="sr-only" for="projectSearchInput">Search saved projects</label>
+                                <input id="projectSearchInput" type="search" placeholder="Search saved projects by name, category, version, or status...">
+                                <button id="refreshProjectsBtn" class="btn small" type="button">Refresh List</button>
+                            </div>
+
+                            <div class="table-wrap">
+                                <table>
+                                    <thead>
+                                        <tr><th>Project Name</th><th>Category</th><th>Version</th><th>Status</th><th>Created</th><th>Last Modified</th><th>Actions</th></tr>
+                                    </thead>
+                                    <tbody id="savedProjectsBody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <h3>Project Audit Log</h3>
+                            <div class="table-wrap">
+                                <table>
+                                    <thead>
+                                        <tr><th>Timestamp</th><th>Actor</th><th>Role</th><th>Action</th><th>Entity</th></tr>
+                                    </thead>
+                                    <tbody id="auditLogBody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </section>
 
                     <!-- 01 SETUP -->
                     <section id="page-setup" class="page active" aria-labelledby="setupDefHeading">
@@ -740,7 +901,7 @@
                             <div class="twin-status">
                                 <h3 id="twinHeading">Digital Regulatory Twin</h3>
                                 <p class="card-sub">
-                                    Integrates the PADE assessment, PA-ITD evidence layer, pathway parameters, and conceptual scenario analysis.
+                                    Integrates Data Acquisition, Evidence Harmonization, AW-PMOA, Risk Register, and 3 deterministic conceptual scenarios.
                                 </p>
                                 <div class="engine">
                                     <div id="engine1" class="engine-node">Data Acquisition</div>
@@ -752,40 +913,64 @@
                                 </div>
                             </div>
 
+                            <!-- 9.3 USER-ENTERED RISK REGISTER -->
                             <div class="card">
-                                <h3>Twin Configuration</h3>
+                                <div class="constituent-toolbar">
+                                    <div>
+                                        <h3>Structured Risk Register (User-Entered)</h3>
+                                        <p class="card-sub" style="margin-bottom:0">
+                                            Record documented product, quality, or evidence risks (no hard-coded risk defaults).
+                                        </p>
+                                    </div>
+                                    <button id="draftGapRisksBtn" class="btn small ghost" type="button">
+                                        Suggest Drafts from Assessment Gaps
+                                    </button>
+                                </div>
+                                <div id="riskFormError" class="alert danger hidden" role="alert"></div>
+                                <div class="grid grid-3" style="margin-top:10px">
+                                    <div class="field"><label for="riskTitleInput">Risk Title *</label><input id="riskTitleInput" type="text" placeholder="e.g. Missing biocompatibility report"></div>
+                                    <div class="field"><label for="riskSeveritySelect">Severity</label><select id="riskSeveritySelect"></select></div>
+                                    <div class="field"><label for="riskProbSelect">Probability</label><select id="riskProbSelect"></select></div>
+                                    <div class="field"><label for="riskModuleSelect">Linked Module</label><select id="riskModuleSelect"></select></div>
+                                    <div class="field"><label for="riskStatusSelect">Status</label><select id="riskStatusSelect"></select></div>
+                                    <div class="field"><label for="riskDescInput">Description</label><input id="riskDescInput" type="text" placeholder="Optional risk detail"></div>
+                                </div>
+                                <div class="field">
+                                    <label for="riskMitigationInput">Mitigation Action *</label>
+                                    <input id="riskMitigationInput" type="text" placeholder="e.g. Obtain ISO 10993 biological evaluation study">
+                                </div>
+                                <div class="section-actions" style="margin-top:8px;margin-bottom:14px">
+                                    <button id="addRiskBtn" class="btn primary small" type="button">+ Add Risk Entry</button>
+                                </div>
+                                <div class="table-wrap">
+                                    <table>
+                                        <thead><tr><th>Risk ID</th><th>Risk</th><th>Severity</th><th>Probability</th><th>Mitigation</th><th>Status</th><th>Action</th></tr></thead>
+                                        <tbody id="riskRegisterBody"></tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <!-- 9.4 SCENARIO PARAMETERS -->
+                            <div class="card">
+                                <h3>Scenario Sensitivity Parameters</h3>
                                 <div class="grid grid-2">
                                     <div class="field">
-                                        <label for="iterations">Monte Carlo Iterations</label>
-                                        <select id="iterations">
-                                            <option value="1000">1,000</option>
-                                            <option value="2500">2,500</option>
-                                            <option value="5000">5,000</option>
-                                            <option value="10000" selected>10,000</option>
-                                            <option value="25000">25,000</option>
-                                            <option value="50000">50,000</option>
-                                        </select>
+                                        <label for="twinGapPenalty">Evidence-Gap Stress Penalty (0–50)</label>
+                                        <input id="twinGapPenalty" type="number" min="0" max="50" step="1" value="15">
                                     </div>
                                     <div class="field">
-                                        <label for="historyWindow">Historical Relevance Window</label>
-                                        <select id="historyWindow">
-                                            <option value="1">1 year</option>
-                                            <option value="3">3 years</option>
-                                            <option value="5" selected>5 years</option>
-                                            <option value="7">7 years</option>
-                                            <option value="10">10 years</option>
-                                            <option value="all">All historical</option>
-                                        </select>
+                                        <label for="twinRegFactor">Regulatory-Change Complexity Multiplier (0.5–2.5)</label>
+                                        <input id="twinRegFactor" type="number" min="0.5" max="2.5" step="0.05" value="1.25">
                                     </div>
                                 </div>
                                 <div class="alert warn">
-                                    Simulation outputs are conceptual demonstration outputs and must not be interpreted as validated regulatory predictions.
+                                    Twin scenario outputs are <strong>conceptual / experimental</strong> indicators only. Unvalidated approval-time day predictions (mean/median/P90) have been removed per Section 9.5.
                                 </div>
                             </div>
 
                             <div class="card">
                                 <h3>Digital Twin Execution</h3>
-                                <p class="card-sub">Execute the 6-engine Digital Twin pipeline.</p>
+                                <p class="card-sub">Run Data Acquisition, Evidence Harmonization, Risk Evaluation, and all 3 Scenarios.</p>
                                 <div id="twinAlert" class="alert danger hidden" role="alert">Please run the complete Digital Regulatory Twin first.</div>
                                 <button id="runTwinBtn" class="primary-btn" type="button">Run Complete Digital Twin →</button>
                                 <div id="twinProgressText" style="margin-top:12px;color:#9eacc0" role="status">Engine waiting for execution.</div>
@@ -793,25 +978,37 @@
 
                             <div id="twinResults" class="hidden">
                                 <div class="card">
-                                    <h3>Digital Twin Results (Conceptual)</h3>
+                                    <h3>Baseline Scenario Signals (Conceptual / Experimental)</h3>
                                     <div class="sim-results">
-                                        <div class="metric"><div class="label">Mean Timeline</div><div id="twinMean" class="value">0</div><div class="hint">days</div></div>
-                                        <div class="metric"><div class="label">Median Timeline</div><div id="twinMedian" class="value">0</div><div class="hint">days</div></div>
-                                        <div class="metric"><div class="label">P90 Timeline</div><div id="twinP90" class="value">0</div><div class="hint">days</div></div>
-                                        <div class="metric"><div class="label">Twin Signal</div><div id="twinSignal" class="value" style="font-size:20px">—</div></div>
+                                        <div class="metric"><div class="label">Scenario Impact Score</div><div id="twinImpactScore" class="value">0</div><div class="hint">0–100 conceptual</div></div>
+                                        <div class="metric"><div class="label">Evidence-Gap Count</div><div id="twinGapCount" class="value">0</div><div class="hint">missing/unassessed items</div></div>
+                                        <div class="metric"><div class="label">Risk Signal</div><div id="twinRiskSignal" class="value" style="font-size:17px">—</div></div>
+                                        <div class="metric"><div class="label">Regulatory Readiness</div><div id="twinSignal" class="value" style="font-size:17px">—</div></div>
                                     </div>
                                 </div>
 
                                 <div class="card">
-                                    <h3>Global Pathway Intelligence</h3>
+                                    <h3>9.1 Data Acquisition</h3>
+                                    <div id="twinDataAcquisitionBody"></div>
+                                </div>
+
+                                <div class="card">
+                                    <h3>9.2 Evidence Harmonization</h3>
+                                    <div id="twinHarmonizationBody"></div>
+                                </div>
+
+                                <div id="twinScenariosContainer"></div>
+
+                                <div class="card">
+                                    <h3>Target Jurisdiction Readiness Context</h3>
                                     <div class="table-wrap">
                                         <table>
                                             <thead>
                                                 <tr>
                                                     <th>Jurisdiction</th>
-                                                    <th>Conceptual Baseline</th>
-                                                    <th>Simulated Median</th>
-                                                    <th>Relative Signal</th>
+                                                    <th>M1 / M6 Readiness</th>
+                                                    <th>Readiness Signal</th>
+                                                    <th>Validation Status</th>
                                                 </tr>
                                             </thead>
                                             <tbody id="pathwayBody"></tbody>
@@ -850,12 +1047,12 @@
                         </div>
 
                         <div class="card">
-                            <h3>Digital Twin Summary</h3>
+                            <h3>Digital Twin Summary (Conceptual / Experimental)</h3>
                             <div class="grid grid-4">
-                                <div class="metric"><div class="label">Median Timeline</div><div id="intMedian" class="value">0</div><div class="hint">days</div></div>
-                                <div class="metric"><div class="label">P90 Timeline</div><div id="intP90" class="value">0</div><div class="hint">days</div></div>
-                                <div class="metric"><div class="label">Twin Signal</div><div id="intTwinSignal" class="value" style="font-size:19px">—</div></div>
-                                <div class="metric"><div class="label">Module Coverage</div><div id="intModuleCoverage" class="value">0%</div></div>
+                                <div class="metric"><div class="label">Scenario Impact Score</div><div id="intImpactScore" class="value">0</div></div>
+                                <div class="metric"><div class="label">Evidence-Gap Count</div><div id="intGapCount" class="value">0</div></div>
+                                <div class="metric"><div class="label">Risk Signal</div><div id="intRiskSignal" class="value" style="font-size:16px">—</div></div>
+                                <div class="metric"><div class="label">Readiness Signal</div><div id="intTwinSignal" class="value" style="font-size:16px">—</div></div>
                             </div>
                         </div>
 
@@ -865,7 +1062,7 @@
                         </div>
 
                         <div class="section-actions">
-                            <button id="downloadPdfBtn" class="btn primary" type="button">Download PDF</button>
+                            <button id="downloadPdfBtn" class="btn primary" type="button">Download Full Assessment PDF</button>
                             <button id="doneBtn" class="btn green" type="button">Done ✓</button>
                         </div>
                     </section>
@@ -873,11 +1070,16 @@
                     <!-- 08 REPORT -->
                     <section id="page-report" class="page" aria-labelledby="reportHeading">
                         <div class="card">
-                            <h3 id="reportHeading">PADE Regulatory Assessment Report</h3>
+                            <h3 id="reportHeading">PADE 10-Page Assessment &amp; Evidence Traceability Reports</h3>
                             <p class="card-sub">
-                                Print-ready output combining PADE assessment and Digital Regulatory Twin results with global copyright and disclaimer notices.
+                                Reports read the exact same computed result object as the Dashboard and include a unique Report ID and SHA-256 integrity hash (not a digital signature).
                             </p>
-                            <button id="reportDownloadBtn" class="primary-btn" type="button">Download PDF</button>
+                            <div id="reportVerificationBanner" class="alert good hidden" role="status"></div>
+                            <div style="display:flex;gap:10px;flex-wrap:wrap">
+                                <button id="reportDownloadFullBtn" class="primary-btn" type="button">Download Full Assessment Report (10-Page PDF)</button>
+                                <button id="reportDownloadTraceBtn" class="secondary-btn" type="button">Download Evidence Traceability Report (PDF)</button>
+                                <button id="reportPrintBtn" class="btn" type="button">Print Preview</button>
+                            </div>
                         </div>
                         <div id="reportPrintArea"></div>
                     </section>

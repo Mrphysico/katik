@@ -11,7 +11,6 @@ import {
     DEFAULT_WEIGHTS,
     METHODOLOGY_VERSION,
     MODULE_INFO,
-    PATHWAY_BASELINES,
     SCORE_DEFINITIONS
 } from './config.js';
 
@@ -1028,45 +1027,328 @@ function buildExplanations(ctx) {
     return map;
 }
 
-/**
- * Legacy compatibility wrapper kept cleanly for Stage 1 Twin calls until Stage 4 Twin overhaul.
- */
-export function runTwinSimulation(metrics, iterations = 10000) {
-    const pmoa = metrics?.primaryScore ?? 0;
-    const complexity = metrics?.rci || 0;
-    const docReadiness = metrics?.evidenceCompleteness ?? 0;
-    const evidenceGap = 100 - docReadiness;
+/* ============================================================================
+   STAGE 4 — DIGITAL REGULATORY TWIN PURE ENGINE (CONCEPTUAL / EXPERIMENTAL)
+   ============================================================================ */
 
-    const adjustment = 1 + complexity / 500 + evidenceGap / 1000 - pmoa / 100;
-    const values = [];
+export function computeDataAcquisition(inputState, computedResults) {
+    const activeEvidence = (inputState?.evidenceItems || []).filter((e) => e.status !== 'Superseded');
+    const sourceDocuments = activeEvidence.map((e) => ({
+        evidenceCode: e.evidenceCode,
+        documentTitle: e.documentTitle,
+        version: e.version,
+        moduleCode: e.moduleCode,
+        status: e.status
+    }));
 
-    for (let i = 0; i < iterations; i++) {
-        const r = seededRandom(i + Math.round(complexity * 10));
-        const noise = (r - 0.5) * 120;
-        const value = clamp(485 * adjustment + noise, 120, 1200);
-        values.push(value);
+    const versions = Array.from(
+        new Set([
+            inputState?.product?.version || '1.0',
+            ...activeEvidence.map((e) => e.version).filter(Boolean)
+        ])
+    );
+
+    const missingInformation = [
+        ...(computedResults?.productCompleteness?.missingFields || []).map((f) => `Product: ${f}`),
+        ...(computedResults?.totalMissingCriteriaCount > 0
+            ? [`${computedResults.totalMissingCriteriaCount} unassessed C1–C5 criterion score(s)`]
+            : []),
+        ...(computedResults?.moduleSummary?.totalMissing > 0
+            ? [`${computedResults.moduleSummary.totalMissing} missing required M0–M6 checklist document(s)`]
+            : [])
+    ];
+
+    let extractionStatus = 'Incomplete';
+    if (missingInformation.length === 0) {
+        extractionStatus = 'Complete';
+    } else if (activeEvidence.length > 0 || (computedResults?.primaryScore ?? null) !== null) {
+        extractionStatus = 'Partial — Missing Inputs';
     }
 
-    const mean = values.reduce((sum, v) => sum + v, 0) / values.length;
-    const median = percentile(values, 0.50);
-    const p90 = percentile(values, 0.90);
+    return {
+        sourceDocuments,
+        extractionDate: new Date().toISOString(),
+        dataSource: 'PADE Product Setup, C1–C5 Criterion Scores, M0–M6 Evidence Registry & Risk Register',
+        documentVersions: versions,
+        extractionStatus,
+        missingInformation
+    };
+}
 
-    let signal = 'Favorable';
-    if (median > 650) signal = 'High Regulatory Delay Signal';
-    else if (median > 550) signal = 'Elevated Complexity Signal';
-    else if (median > 475) signal = 'Moderate Complexity Signal';
+export function analyzeEvidenceHarmonization(inputState, computedResults) {
+    const activeEvidence = (inputState?.evidenceItems || []).filter((e) => e.status !== 'Superseded');
+    const duplicates = [];
+    const conflicts = [];
 
-    const pathways = PATHWAY_BASELINES.map((p, index) => {
-        const factor = 1 + complexity / 1000 + (100 - docReadiness) / 1500 - pmoa / 200;
-        const deterministicNoise = (seededRandom(index + 12345) - 0.5) * 100;
-        const simulated = clamp(p.baseline * factor + deterministicNoise, 100, 1200);
-
-        let relative = 'Favorable';
-        if (simulated > p.baseline + 60) relative = 'Elevated';
-        else if (simulated > p.baseline + 30) relative = 'Moderate';
-
-        return { name: p.name, baseline: p.baseline, simulated, relative };
+    // 1. Duplicate detection by SHA-256 hash & by module+checklist+title
+    const byHash = new Map();
+    const bySlotTitle = new Map();
+    activeEvidence.forEach((ev) => {
+        if (ev.fileHashSha256 && /^[a-f0-9]{64}$/i.test(ev.fileHashSha256)) {
+            if (!byHash.has(ev.fileHashSha256)) byHash.set(ev.fileHashSha256, []);
+            byHash.get(ev.fileHashSha256).push(ev.evidenceCode);
+        }
+        const slotKey = `${ev.moduleCode}::${ev.checklistItemKey || 'supp'}::${(ev.documentTitle || '').trim().toLowerCase()}`;
+        if (!bySlotTitle.has(slotKey)) bySlotTitle.set(slotKey, []);
+        bySlotTitle.get(slotKey).push(ev.evidenceCode);
     });
 
-    return { executed: true, mean, median, p90, signal, pathways };
+    byHash.forEach((codes, hash) => {
+        if (codes.length > 1) {
+            duplicates.push(`Identical SHA-256 file hash (${hash.slice(0, 12)}…) shared by ${codes.join(', ')}`);
+        }
+    });
+    bySlotTitle.forEach((codes, key) => {
+        if (codes.length > 1) {
+            duplicates.push(`Duplicate active document title in slot ${key.split('::')[0]} (${codes.join(', ')})`);
+        }
+    });
+
+    // 2. Conflicting evidence detection
+    const byChecklist = new Map();
+    activeEvidence.forEach((ev) => {
+        if (!ev.checklistItemKey) return;
+        if (!byChecklist.has(ev.checklistItemKey)) byChecklist.set(ev.checklistItemKey, []);
+        byChecklist.get(ev.checklistItemKey).push(ev);
+    });
+    byChecklist.forEach((items, key) => {
+        const hasAccepted = items.some((i) => i.status === 'Accepted');
+        const hasRejected = items.some((i) => i.status === 'Rejected' || i.status === 'Requires revision');
+        if (hasAccepted && hasRejected) {
+            conflicts.push(`Checklist ${key} has both Accepted and Rejected/Revision evidence records.`);
+        }
+    });
+
+    (inputState?.constituents || []).forEach((c, idx) => {
+        const label = c?.name?.trim() || `Constituent ${String.fromCharCode(65 + idx)}`;
+        ALL_CRITERIA_IDS.forEach((id) => {
+            const entry = getCriterionEntry(c, id);
+            if (Number(entry.score) >= 4 && (!isSubstantiveText(entry.supportingDoc, 2) || entry.confidence === 'Low')) {
+                conflicts.push(`${label} ${id}: High score (${entry.score}/5) paired with missing supporting document or Low confidence.`);
+            }
+        });
+    });
+
+    // 3. Missing evidence gaps
+    const missingEvidence = [];
+    const modByCode = computedResults?.moduleSummary?.byModule || {};
+    Object.values(modByCode).forEach((m) => {
+        m.items.forEach((it) => {
+            if (it.bucket === 'missing' || it.bucket === 'rejected') {
+                missingEvidence.push(`${it.key}: ${it.label} (${it.bucket})`);
+            }
+        });
+    });
+
+    // 4. Consistency & Source Reliability (0–100)
+    const totalReq = computedResults?.moduleSummary?.totalRequired || 22;
+    const missingRatio = clamp((computedResults?.moduleSummary?.totalMissing || 0) / totalReq, 0, 1);
+    const hasAnyInput = activeEvidence.length > 0 || (computedResults?.primaryScore ?? null) !== null;
+
+    const evidenceConsistency = !hasAnyInput
+        ? 0
+        : clamp(100 - duplicates.length * 10 - conflicts.length * 15 - missingRatio * 40, 0, 100);
+
+    const validEvidenceCount = activeEvidence.filter(
+        (e) =>
+            /^[a-f0-9]{64}$/i.test(e.fileHashSha256 || '') &&
+            (e.status === 'Accepted' || e.status === 'Under review' || e.status === 'Uploaded')
+    ).length;
+    const registryReliability = activeEvidence.length ? (validEvidenceCount / activeEvidence.length) * 100 : 0;
+    const sourceReliability = (0.5 * (computedResults?.sourceQuality || 0)) + (0.5 * registryReliability);
+
+    return {
+        duplicates,
+        conflicts,
+        missingEvidence,
+        evidenceConsistency,
+        sourceReliability
+    };
+}
+
+export function computeRiskSignalSummary(risks = [], computedResults = null) {
+    const sevWeight = { Low: 1, Medium: 2, High: 3, Critical: 4 };
+    const probWeight = { Low: 1, Medium: 2, High: 3 };
+
+    const activeRisks = (risks || []).filter((r) => r.status !== 'Closed');
+    const openRisks = activeRisks.filter((r) => r.status === 'Open');
+
+    let maxMatrixScore = 0;
+    let weightedSum = 0;
+    let highCriticalCount = 0;
+
+    activeRisks.forEach((r) => {
+        const s = sevWeight[r.severity] || 1;
+        const p = probWeight[r.probability] || 1;
+        const mult = r.status === 'Mitigated' ? 0.5 : 1;
+        const score = s * p * mult;
+        if (score > maxMatrixScore) maxMatrixScore = score;
+        weightedSum += score;
+        if ((r.severity === 'High' || r.severity === 'Critical') && r.status === 'Open') {
+            highCriticalCount += 1;
+        }
+    });
+
+    const maxC5 = computedResults?.highestRiskConstituent?.riskRawScore || 0;
+    let signal = 'Low Risk Signal';
+    if (activeRisks.length === 0 && maxC5 === 0) {
+        signal = 'Unassessed — No Risk Entries';
+    } else if (maxMatrixScore >= 9 || maxC5 >= 5 || activeRisks.some((r) => r.severity === 'Critical' && r.status === 'Open')) {
+        signal = 'Critical Risk Signal';
+    } else if (maxMatrixScore >= 6 || highCriticalCount > 0 || maxC5 >= 4) {
+        signal = 'Elevated Risk Signal';
+    } else if (openRisks.length > 0 || maxC5 >= 2) {
+        signal = 'Moderate Risk Signal';
+    }
+
+    return {
+        totalEntered: (risks || []).length,
+        openRiskCount: openRisks.length,
+        highCriticalCount,
+        maxMatrixScore,
+        weightedRiskTotal: weightedSum,
+        maxC5,
+        signal
+    };
+}
+
+function classifyReadinessSignal(score) {
+    if (score >= 80) return 'Strong Regulatory Readiness';
+    if (score >= 55) return 'Moderate Regulatory Readiness';
+    if (score >= 25) return 'Developing / Early Readiness';
+    return 'Insufficient Evidence / Not Ready';
+}
+
+/**
+ * Executes the 3 deterministic Digital Twin scenarios (Baseline, Evidence-gap, Regulatory-change)
+ * outputting Scenario Impact Score, Evidence-gap Count, Risk Signal, and Readiness Signal
+ * (conceptual / experimental — replaces fabricated mean/median/P90 day timelines).
+ */
+export function runTwinScenarios(inputState, scenarioParams = {}) {
+    const computed = computeAllResults(inputState);
+    const dataAcquisition = computeDataAcquisition(inputState, computed);
+    const harmonization = analyzeEvidenceHarmonization(inputState, computed);
+    const riskSummary = computeRiskSignalSummary(inputState?.risks || [], computed);
+
+    const gapPenalty = clamp(Number(scenarioParams.evidenceGapPenalty ?? 15), 0, 50);
+    const regFactor = clamp(Number(scenarioParams.regulatoryChangeFactor ?? 1.25), 0.5, 2.5);
+
+    const modSummary = computed.moduleSummary;
+    const baseGapCount = modSummary.totalMissing + modSummary.totalRejected + computed.totalMissingCriteriaCount;
+    const baseReadinessScore = clamp(
+        0.40 * computed.pci + 0.30 * computed.moduleCoverage + 0.30 * harmonization.evidenceConsistency,
+        0,
+        100
+    );
+    const baseImpactScore = clamp(
+        0.45 * computed.rci + 0.30 * (baseGapCount * 2) + 0.25 * Math.min(riskSummary.weightedRiskTotal * 4, 100),
+        0,
+        100
+    );
+
+    const commonInputs = {
+        rci: Number(computed.rci.toFixed(2)),
+        pci: Number(computed.pci.toFixed(2)),
+        pmoaConfidence: Number(computed.pmoaConfidence.toFixed(2)),
+        moduleCoverage: Number(computed.moduleCoverage.toFixed(2)),
+        evidenceConsistency: Number(harmonization.evidenceConsistency.toFixed(2)),
+        openRisks: riskSummary.openRiskCount,
+        missingChecklistDocs: modSummary.totalMissing,
+        rejectedChecklistDocs: modSummary.totalRejected,
+        pendingChecklistDocs: modSummary.totalPending,
+        unassessedCriteria: computed.totalMissingCriteriaCount
+    };
+
+    const baselineScenario = {
+        type: 'baseline',
+        name: 'Baseline Scenario',
+        initialAssumptions: [
+            'Evaluates currently documented product identity, constituent scores, M0–M6 checklist status, and open user-entered risks.',
+            'Pending checklist documents are tracked separately without inflating Accepted completion.'
+        ],
+        modifiedParameters: 'None (current baseline state)',
+        simulationMethod: `Deterministic multi-factor evaluation (Methodology v${METHODOLOGY_VERSION})`,
+        inputData: commonInputs,
+        results: {
+            scenarioImpactScore: Number(baseImpactScore.toFixed(1)),
+            evidenceGapCount: baseGapCount,
+            riskSignal: riskSummary.signal,
+            regulatoryReadinessSignal: classifyReadinessSignal(baseReadinessScore),
+            readinessScore: Number(baseReadinessScore.toFixed(1)),
+            conceptualLabel: 'Conceptual / Experimental'
+        },
+        limitations:
+            'Conceptual / experimental output derived from user-entered completeness, complexity, and risk indicators; not calibrated against empirical agency review outcomes.'
+    };
+
+    const gapScenarioCount = baseGapCount + modSummary.totalPending;
+    const gapReadinessScore = clamp(baseReadinessScore - (modSummary.totalPending * 3 + gapPenalty * 0.6), 0, 100);
+    const gapImpactScore = clamp(baseImpactScore + gapPenalty + modSummary.totalPending * 2, 0, 100);
+    const gapRiskSignal =
+        gapScenarioCount > 15 && riskSummary.signal === 'Low Risk Signal'
+            ? 'Moderate Risk Signal (Gap-Driven)'
+            : riskSummary.signal;
+
+    const evidenceGapScenario = {
+        type: 'evidence_gap',
+        name: 'Evidence-Gap Scenario',
+        initialAssumptions: [
+            'Assumes unaccepted/pending M0–M6 checklist documents remain unresolved at submission.',
+            'Applies user-configured evidence-gap sensitivity penalty to readiness and complexity impact.'
+        ],
+        modifiedParameters: `Evidence-gap stress penalty = +${gapPenalty} pts; pending docs (${modSummary.totalPending}) counted as open gaps.`,
+        simulationMethod: `Deterministic sensitivity stress test (Methodology v${METHODOLOGY_VERSION})`,
+        inputData: { ...commonInputs, stressedGapCount: gapScenarioCount, gapPenalty },
+        results: {
+            scenarioImpactScore: Number(gapImpactScore.toFixed(1)),
+            evidenceGapCount: gapScenarioCount,
+            riskSignal: gapRiskSignal,
+            regulatoryReadinessSignal: classifyReadinessSignal(gapReadinessScore),
+            readinessScore: Number(gapReadinessScore.toFixed(1)),
+            conceptualLabel: 'Conceptual / Experimental'
+        },
+        limitations:
+            'Conceptual sensitivity test only; assumes linear degradation from unresolved documentation gaps and does not predict formal regulatory refusals.'
+    };
+
+    const regImpactScore = clamp(baseImpactScore * regFactor + (inputState?.product?.targetJurisdictions?.length || 1) * 2, 0, 100);
+    const regReadinessScore = clamp(baseReadinessScore / Math.max(regFactor * 0.9, 1), 0, 100);
+    const regRiskSignal =
+        regFactor >= 1.4 && riskSummary.signal === 'Moderate Risk Signal'
+            ? 'Elevated Risk Signal (Regulatory Shift)'
+            : riskSummary.signal;
+
+    const regulatoryChangeScenario = {
+        type: 'regulatory_change',
+        name: 'Regulatory-Change Scenario',
+        initialAssumptions: [
+            'Models expanded multi-jurisdictional scrutiny, pathway reclassification sensitivity, or new post-market guidance requirements.',
+            'Uses configured target jurisdictions and lifecycle module (M1/M6) readiness.'
+        ],
+        modifiedParameters: `Regulatory complexity multiplier = ${regFactor.toFixed(2)}× across ${Math.max(1, inputState?.product?.targetJurisdictions?.length || 0)} jurisdiction(s).`,
+        simulationMethod: `Deterministic multi-jurisdiction complexity stress model (Methodology v${METHODOLOGY_VERSION})`,
+        inputData: { ...commonInputs, regulatoryChangeFactor: regFactor },
+        results: {
+            scenarioImpactScore: Number(regImpactScore.toFixed(1)),
+            evidenceGapCount: baseGapCount,
+            riskSignal: regRiskSignal,
+            regulatoryReadinessSignal: classifyReadinessSignal(regReadinessScore),
+            readinessScore: Number(regReadinessScore.toFixed(1)),
+            conceptualLabel: 'Conceptual / Experimental'
+        },
+        limitations:
+            'Conceptual / experimental scenario exploration; multiplier reflects relative complexity sensitivity, not statutory timelines or agency commitments.'
+    };
+
+    return {
+        executed: true,
+        executedAt: new Date().toISOString(),
+        methodologyVersion: METHODOLOGY_VERSION,
+        computed,
+        dataAcquisition,
+        harmonization,
+        riskSummary,
+        scenarios: [baselineScenario, evidenceGapScenario, regulatoryChangeScenario],
+        signal: baselineScenario.results.regulatoryReadinessSignal
+    };
 }

@@ -22,8 +22,32 @@ import {
     state,
     validateProductAndConstituents
 } from './state.js';
-import { computeAllResults, getScoreLabel, normalizeWeights } from './calculations.js';
-import { initAuthHandlers, canApproveWeights, canEditWeights, canReviewAssessments } from './auth.js';
+import { computeAllResults, normalizeWeights } from './calculations.js';
+import {
+    canApproveWeights,
+    canEditProjectData,
+    canEditWeights,
+    canReviewAssessments,
+    initAuthHandlers,
+    isReadOnlyRole,
+    signOutSession,
+    startSessionTimeoutMonitor,
+    stopSessionTimeoutMonitor
+} from './auth.js';
+import {
+    applyImportedPayload,
+    buildProjectCsv,
+    buildProjectExportPayload,
+    buildWorkspaceBackupPayload,
+    deleteProjectById,
+    duplicateCurrentProject,
+    listProjects,
+    recordAuditEvent,
+    restoreProjectById,
+    saveProjectToCloudOrLocal,
+    scheduleAutosave,
+    validateAndParseImportedProject
+} from './storage.js';
 import {
     closeEvidenceEditorModal,
     closeModuleExportModal,
@@ -32,8 +56,18 @@ import {
     renderModules,
     saveEvidenceEditor
 } from './modules.js';
-import { animateAndRunTwin } from './twin.js';
-import { buildReport } from './report.js';
+import {
+    addRiskEntry,
+    animateAndRunTwin,
+    initTwinControls,
+    populateDraftRisksFromAssessmentGaps,
+    renderTwinResults
+} from './twin.js';
+import {
+    buildReport,
+    downloadFullAssessmentPdf,
+    downloadTraceabilityPdf
+} from './report.js';
 import {
     $,
     closeCalculationModal,
@@ -57,14 +91,15 @@ import {
 } from './ui.js';
 
 const PAGE_TITLES = {
+    projects: ['Projects, Backups & Data Management', 'Save, autosave, restore, duplicate, delete, export/import, and inspect audit logs.'],
     setup: ['Product & Constituents', 'Complete product identity and configure two or more constituents.'],
     matrix: ['C1–C5 AW-PMOA Matrix & Weights', 'Review scoring definitions, anchors, and configure normalized weights.'],
     assessment: ['AW-PMOA & Risk Assessment', 'Assess C1–C4 PMOA and C5 Risk separately with supporting evidence metadata.'],
-    modules: ['M0–M6 Upload', 'Select PDF evidence across PA-ITD documentation modules.'],
+    modules: ['M0–M6 Upload', 'Upload PDF evidence against PA-ITD checklists and manage 5-way traceability.'],
     dashboard: ['Assessment Dashboard', 'Review all 10 indicators, calculation breakdowns, and assessment history.'],
-    twin: ['Digital Regulatory Twin', 'Execute the conceptual scenario analysis engine.'],
+    twin: ['Digital Regulatory Twin', 'Execute Data Acquisition, Evidence Harmonization, Risk Register, and 3 Scenarios.'],
     integrated: ['Integrated Dashboard', 'Combined PADE assessment and Digital Regulatory Twin results.'],
-    report: ['PADE Assessment Report', 'Print-ready regulatory assessment report with copyright & methodology notices.']
+    report: ['PADE Assessment & Traceability Reports', '10-page Full Assessment PDF and Evidence Traceability PDF with SHA-256 integrity hash.']
 };
 
 const PUBLIC_ROUTES = {
@@ -133,6 +168,9 @@ function navigateWorkspace(page) {
     document.querySelectorAll('.page').forEach((el) => el.classList.remove('active'));
     $(`page-${page}`)?.classList.add('active');
 
+    if (state.activePage === 'setup' || state.activePage === 'assessment') {
+        applyRolePermissionsUI();
+    }
     document.querySelectorAll('.side-menu button[data-page]').forEach((btn) => {
         const isCurrent = btn.dataset.page === page;
         btn.classList.toggle('active', isCurrent);
@@ -1007,6 +1045,7 @@ function renderAssessmentHistory() {
     }
 
     const canReview = canReviewAssessments(state.userRole);
+    const canEdit = canEditProjectData(state.userRole);
     body.innerHTML = state.assessmentHistory
         .slice()
         .reverse()
@@ -1022,6 +1061,7 @@ function renderAssessmentHistory() {
                         <td>RCI: ${Math.round(item.rci)} / PCI: ${Math.round(item.pci)}</td>
                         <td><span class="pill ${item.status === 'Approved' ? 'good' : item.status === 'Reviewed' ? 'info' : 'warn'}">${escapeHtml(item.status)}</span></td>
                         <td>
+                            <button type="button" class="btn small ghost" data-hist-restore="${origIdx}" ${canEdit && item.snapshotState ? '' : 'disabled'}>Restore</button>
                             <button type="button" class="btn small" data-hist-status="${origIdx}" data-next="Reviewed" ${canReview ? '' : 'disabled'}>Mark Reviewed</button>
                             <button type="button" class="btn small green" data-hist-status="${origIdx}" data-next="Approved" ${canApproveWeights(state.userRole) ? '' : 'disabled'}>Approve</button>
                         </td>
@@ -1031,6 +1071,23 @@ function renderAssessmentHistory() {
         )
         .join('');
 
+    body.querySelectorAll('[data-hist-restore]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset.histRestore);
+            const snap = state.assessmentHistory[idx];
+            if (snap?.snapshotState) {
+                applyImportedPayload(snap.snapshotState);
+                renderSetupStaticControls();
+                renderConstituentCards();
+                renderMatrixAndWeights();
+                renderAssessment();
+                renderModules();
+                renderAssessmentDashboard();
+                updateWorkspaceMetaBar();
+            }
+        });
+    });
+
     body.querySelectorAll('[data-hist-status]').forEach((btn) => {
         btn.addEventListener('click', () => {
             const idx = Number(btn.dataset.histStatus);
@@ -1038,7 +1095,9 @@ function renderAssessmentHistory() {
             if (state.assessmentHistory[idx]) {
                 state.assessmentHistory[idx].status = next;
                 state.reviewStatus = next;
+                state.projectStatus = next;
                 renderAssessmentDashboard();
+                updateWorkspaceMetaBar();
             }
         });
     });
@@ -1056,10 +1115,20 @@ function saveAssessmentSnapshot() {
         primaryScore: computed.primaryScore,
         rci: computed.rci,
         pci: computed.pci,
-        status: state.reviewStatus || 'Draft'
+        status: state.reviewStatus || 'Draft',
+        computedResults: structuredClone({
+            primaryContributor: computed.primaryContributor,
+            primaryScore: computed.primaryScore,
+            rci: computed.rci,
+            pci: computed.pci,
+            pmoaConfidence: computed.pmoaConfidence
+        }),
+        snapshotState: buildProjectExportPayload(state)
     };
     state.assessmentHistory.push(snapshot);
+    recordAuditEvent('save_assessment_snapshot', 'assessments', null, { id: snapshot.id });
     renderAssessmentHistory();
+    updateWorkspaceMetaBar();
 }
 
 /* =========================================================
@@ -1069,15 +1138,16 @@ function saveAssessmentSnapshot() {
 function renderIntegratedDashboard() {
     const computed = computeAllResults(state);
     state.computed = computed;
+    const baseline = state.twin?.scenarios?.[0];
 
     setText('intClassification', `${computed.primaryContributor} (${computed.classification})`);
     setText('intConfidence', `${Math.round(computed.pmoaConfidence)}%`);
     setText('intRCI', Math.round(computed.rci));
     setText('intPCI', Math.round(computed.pci));
-    setText('intMedian', Math.round(state.twin.median));
-    setText('intP90', Math.round(state.twin.p90));
-    setText('intTwinSignal', state.twin.signal);
-    setText('intModuleCoverage', `${Math.round(computed.moduleCoverage)}%`);
+    setText('intImpactScore', baseline ? baseline.results.scenarioImpactScore : '—');
+    setText('intGapCount', baseline ? baseline.results.evidenceGapCount : '—');
+    setText('intRiskSignal', baseline ? baseline.results.riskSignal : '—');
+    setText('intTwinSignal', baseline ? baseline.results.regulatoryReadinessSignal : state.twin.signal);
 
     const head = $('integratedScoreHead');
     const body = $('integratedScoreBody');
@@ -1126,23 +1196,223 @@ function renderIntegratedDashboard() {
         if (computed.totalMissingCriteriaCount > 0) {
             recs.push({ cls: 'warn', text: `${computed.totalMissingCriteriaCount} criterion score(s) are unassessed (0) and excluded; provide supporting evidence to complete evaluation.` });
         }
-        if (computed.moduleCoverage < 100) {
-            recs.push({ cls: 'warn', text: 'Complete missing PA-ITD M0–M6 documentation modules.' });
+        if (computed.moduleSummary.totalMissing > 0 || computed.moduleSummary.totalRejected > 0) {
+            recs.push({ cls: 'warn', text: `Resolve ${computed.moduleSummary.totalMissing} missing and ${computed.moduleSummary.totalRejected} rejected PA-ITD checklist documents.` });
         }
         if (computed.pmoaConfidence < 70) {
             recs.push({ cls: 'warn', text: 'Strengthen evidence metadata and justifications to increase PMOA confidence.' });
         }
+        if (baseline?.results?.riskSignal?.includes('Elevated') || baseline?.results?.riskSignal?.includes('Critical')) {
+            recs.push({ cls: 'danger', text: `Twin Risk Engine flagged ${baseline.results.riskSignal}; review open items in the Risk Register.` });
+        } else {
+            recs.push({ cls: 'good', text: `Twin Risk Signal: ${baseline?.results?.riskSignal || 'Assessed'}.` });
+        }
         recs.push(
             computed.rci >= 70
-                ? { cls: 'danger', text: 'High regulatory complexity signal detected by the conceptual index.' }
-                : { cls: 'good', text: 'Regulatory complexity is not classified as high by the conceptual index.' }
-        );
-        recs.push(
-            state.twin.signal.includes('High')
-                ? { cls: 'danger', text: 'Digital Twin indicates an elevated delay signal under the selected scenario.' }
-                : { cls: 'good', text: 'Digital Twin does not indicate a high delay signal under the selected scenario.' }
+                ? { cls: 'danger', text: 'High regulatory complexity signal detected by the conceptual RCI index.' }
+                : { cls: 'good', text: 'Regulatory complexity is not classified as high by the conceptual RCI index.' }
         );
         recBox.innerHTML = recs.map((r) => `<div class="alert ${r.cls}">${escapeHtml(r.text)}</div>`).join('');
+    }
+}
+
+/* =========================================================
+   WORKSPACE HEADER, DATA MANAGEMENT, PERMISSIONS & AUTOSAVE
+========================================================= */
+
+let pendingDeleteProjectId = null;
+
+function showWorkspaceError(msg) {
+    setText('workspaceErrorBanner', msg);
+    $('workspaceErrorBanner')?.classList.remove('hidden');
+}
+
+function clearWorkspaceError() {
+    $('workspaceErrorBanner')?.classList.add('hidden');
+}
+
+function updateWorkspaceMetaBar() {
+    const shortUid = state.userId ? String(state.userId).slice(0, 12) : 'LOCAL';
+    setText('metaUserId', `${shortUid} (${state.email || 'Offline'})`);
+    setText('metaCurrentProject', state.product.name || 'Unsaved Draft');
+    setText('metaCreatedDate', new Date(state.product.createdAt).toLocaleDateString());
+    setText('metaModifiedDate', new Date(state.projectUpdatedAt || Date.now()).toLocaleString());
+    setText('metaSoftwareVersion', APP_META.version);
+    setText('metaProjectStatus', state.projectStatus || 'Draft');
+    setText('metaSavedAssessments', String(state.assessmentHistory.length));
+
+    const autosaveEl = $('autosaveBadge');
+    if (autosaveEl) {
+        autosaveEl.textContent = state.dirty
+            ? 'Unsaved changes'
+            : state.lastSavedAt
+                ? `Saved ${new Date(state.lastSavedAt).toLocaleTimeString()}`
+                : 'Draft';
+    }
+
+    const computed = state.computed || computeAllResults(state);
+    const notif = $('workspaceNotificationsBar');
+    if (notif) {
+        const msgs = [];
+        if (computed.moduleSummary.totalMissing > 0) {
+            msgs.push(`${computed.moduleSummary.totalMissing} missing required checklist document(s)`);
+        }
+        if (computed.moduleSummary.totalPending > 0) {
+            msgs.push(`${computed.moduleSummary.totalPending} pending evidence review(s)`);
+        }
+        if (msgs.length) {
+            notif.textContent = `Workspace Notifications: ${msgs.join(' • ')}.`;
+            notif.classList.remove('hidden');
+        } else {
+            notif.classList.add('hidden');
+        }
+    }
+}
+
+function applyRolePermissionsUI() {
+    const readOnly = isReadOnlyRole(state.userRole);
+    const canEdit = canEditProjectData(state.userRole);
+
+    const roleSelect = $('activeRoleSwitcher');
+    if (roleSelect) {
+        roleSelect.value = state.userRole;
+        roleSelect.disabled = state.authMode === 'supabase'; // Locked to Postgres profile role when live auth active
+        roleSelect.title =
+            state.authMode === 'supabase'
+                ? 'Role enforced by Supabase Postgres profile & RLS'
+                : 'Offline preview role switcher';
+    }
+
+    if ($('saveProjectTopBtn')) $('saveProjectTopBtn').disabled = readOnly || !canEdit;
+    if ($('saveProjectBtn')) $('saveProjectBtn').disabled = readOnly || !canEdit;
+    if ($('duplicateProjectBtn')) $('duplicateProjectBtn').disabled = readOnly || !canEdit;
+    if ($('addConstituentBtn')) $('addConstituentBtn').disabled = !canEdit;
+    if ($('saveAssessmentSnapshotBtn')) $('saveAssessmentSnapshotBtn').disabled = readOnly;
+
+    ['#page-setup input', '#page-setup select', '#page-setup textarea', '#page-assessment input', '#page-assessment select', '#page-assessment textarea'].forEach((sel) => {
+        document.querySelectorAll(sel).forEach((el) => {
+            if (el.id !== 'projectCreatedAt') {
+                el.disabled = !canEdit;
+            }
+        });
+    });
+}
+
+function triggerAutosave() {
+    updateWorkspaceMetaBar();
+    if (!canEditProjectData(state.userRole)) return;
+    scheduleAutosave((res) => {
+        if (res?.ok) {
+            clearWorkspaceError();
+            updateWorkspaceMetaBar();
+            if (state.activePage === 'projects') renderProjectsPage();
+        }
+    });
+}
+
+function downloadFile(filename, content, mimeType) {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 500);
+}
+
+async function renderProjectsPage() {
+    const listRes = await listProjects();
+    if (!listRes.ok) {
+        showWorkspaceError(`Unable to load saved projects: ${listRes.error}`);
+    }
+    const q = (state.projectSearchQuery || '').trim().toLowerCase();
+    const filtered = (state.savedProjects || []).filter((p) => {
+        if (!q) return true;
+        return [p.product_name, p.product_category, p.product_version, p.status]
+            .filter(Boolean)
+            .join(' ')
+            .toLowerCase()
+            .includes(q);
+    });
+
+    const canEdit = canEditProjectData(state.userRole);
+    const body = $('savedProjectsBody');
+    if (body) {
+        body.innerHTML = filtered.length
+            ? filtered
+                  .map(
+                      (p) => `
+                <tr>
+                    <td><strong>${escapeHtml(p.product_name)}</strong></td>
+                    <td>${escapeHtml(p.product_category || '—')}</td>
+                    <td>${escapeHtml(p.product_version || '1.0')}</td>
+                    <td><span class="pill info">${escapeHtml(p.status || 'Draft')}</span></td>
+                    <td>${escapeHtml(new Date(p.created_at).toLocaleDateString())}</td>
+                    <td>${escapeHtml(new Date(p.updated_at).toLocaleString())}</td>
+                    <td>
+                        <div style="display:flex;gap:6px;flex-wrap:wrap">
+                            <button type="button" class="btn small ghost" data-proj-restore="${escapeHtml(p.id)}">Restore</button>
+                            <button type="button" class="btn small danger" data-proj-delete="${escapeHtml(p.id)}" data-proj-name="${escapeHtml(p.product_name)}" ${canEdit ? '' : 'disabled'}>Delete</button>
+                        </div>
+                    </td>
+                </tr>
+            `
+                  )
+                  .join('')
+            : '<tr><td colspan="7">No saved projects found. Click "Save Project" to store the active project.</td></tr>';
+
+        body.querySelectorAll('[data-proj-restore]').forEach((btn) => {
+            btn.addEventListener('click', async () => {
+                const res = await restoreProjectById(btn.dataset.projRestore);
+                if (!res.ok) {
+                    showWorkspaceError(res.error);
+                    return;
+                }
+                clearWorkspaceError();
+                renderSetupStaticControls();
+                renderConstituentCards();
+                renderMatrixAndWeights();
+                renderAssessment();
+                renderModules();
+                initTwinControls();
+                renderAssessmentDashboard();
+                updateWorkspaceMetaBar();
+                navigateWorkspace('setup');
+            });
+        });
+
+        body.querySelectorAll('[data-proj-delete]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                pendingDeleteProjectId = btn.dataset.projDelete;
+                setText(
+                    'deleteModalMessage',
+                    `Are you sure you want to permanently delete "${btn.dataset.projName}"? This action cannot be undone.`
+                );
+                show('confirmDeleteModal');
+                $('cancelDeleteBtn')?.focus();
+            });
+        });
+    }
+
+    const auditBody = $('auditLogBody');
+    if (auditBody) {
+        auditBody.innerHTML = state.auditLog.length
+            ? state.auditLog
+                  .slice()
+                  .reverse()
+                  .map(
+                      (a) => `
+                <tr>
+                    <td>${escapeHtml(new Date(a.timestamp).toLocaleString())}</td>
+                    <td>${escapeHtml(a.actorEmail)}</td>
+                    <td>${escapeHtml(a.actorRole)}</td>
+                    <td>${escapeHtml(a.action)}</td>
+                    <td>${escapeHtml(a.entityTable)}</td>
+                </tr>
+            `
+                  )
+                  .join('')
+            : '<tr><td colspan="5">No audit log events recorded in this session yet.</td></tr>';
     }
 }
 
@@ -1156,13 +1426,23 @@ function enterWorkspace() {
     $('publicShell')?.classList.add('hidden');
     $('thankYouPage')?.classList.remove('active');
     $('app')?.classList.add('active');
-    if ($('activeRoleSwitcher')) $('activeRoleSwitcher').value = state.userRole;
+    applyRolePermissionsUI();
     renderSetupStaticControls();
     renderConstituentCards();
+    initTwinControls();
+    updateWorkspaceMetaBar();
+    startSessionTimeoutMonitor({
+        onWarn: () => show('sessionWarningModal'),
+        onTimeout: () => {
+            hide('sessionWarningModal');
+            signOutSession({ onSignedOut: () => exitToPublic('home') });
+        }
+    });
     navigateWorkspace('setup');
 }
 
 function exitToPublic(view = 'home') {
+    stopSessionTimeoutMonitor();
     state.inWorkspace = false;
     state.inThankYou = false;
     $('app')?.classList.remove('active');
@@ -1232,6 +1512,23 @@ function bootstrap() {
     $('saveEvEditorBtn')?.addEventListener('click', saveEvidenceEditor);
     $('closeModuleExport')?.addEventListener('click', closeModuleExportModal);
 
+    $('staySignedInBtn')?.addEventListener('click', () => {
+        hide('sessionWarningModal');
+    });
+
+    $('cancelDeleteBtn')?.addEventListener('click', () => {
+        pendingDeleteProjectId = null;
+        hide('confirmDeleteModal');
+    });
+    $('confirmDeleteBtn')?.addEventListener('click', async () => {
+        if (!pendingDeleteProjectId) return;
+        const res = await deleteProjectById(pendingDeleteProjectId);
+        pendingDeleteProjectId = null;
+        hide('confirmDeleteModal');
+        if (!res.ok) showWorkspaceError(res.error);
+        else renderProjectsPage();
+    });
+
     $('evidenceSearchInput')?.addEventListener('input', (e) => {
         state.evidenceSearchQuery = e.target.value;
         renderEvidenceRegistryTable();
@@ -1241,6 +1538,8 @@ function bootstrap() {
         if (e.key === 'Escape') {
             hide('loginModal');
             hide('verificationSuccessModal');
+            hide('confirmDeleteModal');
+            hide('sessionWarningModal');
             closeCalculationModal();
             closePdfPreviewModal();
             closeEvidenceEditorModal();
@@ -1248,21 +1547,118 @@ function bootstrap() {
         }
     });
 
-    initAuthHandlers({ onAuthenticated: enterWorkspace });
+    initAuthHandlers({
+        onAuthenticated: enterWorkspace,
+        onSessionRestored: enterWorkspace,
+        onSignedOut: () => exitToPublic('home')
+    });
 
-    // Role switcher in workspace topbar
+    // Role switcher in offline mode
     $('activeRoleSwitcher')?.addEventListener('change', (e) => {
+        if (state.authMode === 'supabase') return;
         state.userRole = e.target.value;
-        setText('sessionUserEmail', `${state.email || 'Guest'} (${state.userRole})`);
+        applyRolePermissionsUI();
+        updateWorkspaceMetaBar();
         renderWeightSettingsPanel();
+        renderRiskRegister();
         if (state.activePage === 'modules') renderModules();
         if (state.activePage === 'dashboard') renderAssessmentDashboard();
+        if (state.activePage === 'projects') renderProjectsPage();
     });
+
+    // Data Management buttons
+    const handleSaveClick = async () => {
+        clearWorkspaceError();
+        const res = await saveProjectToCloudOrLocal();
+        if (!res.ok) {
+            showWorkspaceError(`Save failed: ${res.error}`);
+            return;
+        }
+        updateWorkspaceMetaBar();
+        if (state.activePage === 'projects') renderProjectsPage();
+    };
+    $('saveProjectTopBtn')?.addEventListener('click', handleSaveClick);
+    $('saveProjectBtn')?.addEventListener('click', handleSaveClick);
+
+    $('duplicateProjectBtn')?.addEventListener('click', async () => {
+        const res = await duplicateCurrentProject();
+        if (!res.ok) showWorkspaceError(res.error);
+        else {
+            renderSetupStaticControls();
+            updateWorkspaceMetaBar();
+            renderProjectsPage();
+        }
+    });
+
+    $('exportJsonBtn')?.addEventListener('click', () => {
+        const payload = buildProjectExportPayload(state);
+        downloadFile(
+            `PADE_${(state.product.name || 'Project').replace(/\s+/g, '_')}.json`,
+            JSON.stringify(payload, null, 2),
+            'application/json'
+        );
+    });
+
+    $('exportCsvBtn')?.addEventListener('click', () => {
+        const csv = buildProjectCsv(state);
+        downloadFile(
+            `PADE_${(state.product.name || 'Assessment').replace(/\s+/g, '_')}.csv`,
+            csv,
+            'text/csv'
+        );
+    });
+
+    $('downloadBackupBtn')?.addEventListener('click', () => {
+        const backup = buildWorkspaceBackupPayload(state);
+        downloadFile(
+            `PADE_Backup_${new Date().toISOString().slice(0, 10)}.json`,
+            JSON.stringify(backup, null, 2),
+            'application/json'
+        );
+    });
+
+    $('importProjectInput')?.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+            const text = await file.text();
+            const parsed = validateAndParseImportedProject(text);
+            if (!parsed.valid) {
+                showWorkspaceError(parsed.error);
+                e.target.value = '';
+                return;
+            }
+            applyImportedPayload(parsed.payload);
+            clearWorkspaceError();
+            renderSetupStaticControls();
+            renderConstituentCards();
+            renderMatrixAndWeights();
+            renderAssessment();
+            renderModules();
+            initTwinControls();
+            renderAssessmentDashboard();
+            updateWorkspaceMetaBar();
+            await recordAuditEvent('import_project_json', 'projects', null, { file: file.name });
+            navigateWorkspace('setup');
+        } catch (err) {
+            showWorkspaceError(err?.message || 'Unable to read imported file.');
+        } finally {
+            e.target.value = '';
+        }
+    });
+
+    $('projectSearchInput')?.addEventListener('input', (e) => {
+        state.projectSearchQuery = e.target.value;
+        renderProjectsPage();
+    });
+    $('refreshProjectsBtn')?.addEventListener('click', renderProjectsPage);
 
     // Setup controls
     $('addConstituentBtn')?.addEventListener('click', () => {
+        if (!canEditProjectData(state.userRole)) return;
         state.constituents.push(createConstituent(state.constituents.length));
         renderConstituentCards();
+        triggerAutosave();
     });
 
     $('continueToMatrix')?.addEventListener('click', () => {
@@ -1272,8 +1668,14 @@ function bootstrap() {
     });
 
     // Weight panel controls
-    $('applyWeightsBtn')?.addEventListener('click', applyCustomWeights);
-    $('resetWeightsBtn')?.addEventListener('click', resetWeightsToDefault);
+    $('applyWeightsBtn')?.addEventListener('click', () => {
+        applyCustomWeights();
+        triggerAutosave();
+    });
+    $('resetWeightsBtn')?.addEventListener('click', () => {
+        resetWeightsToDefault();
+        triggerAutosave();
+    });
     $('approveWeightsBtn')?.addEventListener('click', () => updateWeightApproval('Approved'));
     $('rejectWeightsBtn')?.addEventListener('click', () => updateWeightApproval('Rejected'));
 
@@ -1311,9 +1713,19 @@ function bootstrap() {
 
     $('dashboardProceed')?.addEventListener('click', () => {
         state.computed = computeAllResults(state);
+        initTwinControls();
         navigateWorkspace('twin');
     });
 
+    // Twin controls
+    $('addRiskBtn')?.addEventListener('click', () => {
+        addRiskEntry();
+        triggerAutosave();
+    });
+    $('draftGapRisksBtn')?.addEventListener('click', () => {
+        populateDraftRisksFromAssessmentGaps();
+        triggerAutosave();
+    });
     $('runTwinBtn')?.addEventListener('click', animateAndRunTwin);
 
     $('twinProceed')?.addEventListener('click', () => {
@@ -1326,8 +1738,28 @@ function bootstrap() {
         navigateWorkspace('integrated');
     });
 
-    $('downloadPdfBtn')?.addEventListener('click', triggerPrintReport);
-    $('reportDownloadBtn')?.addEventListener('click', triggerPrintReport);
+    // Report downloads (2 distinct PDFs + Print fallback)
+    const runFullPdf = async () => {
+        try {
+            clearWorkspaceError();
+            await downloadFullAssessmentPdf();
+        } catch (err) {
+            showWorkspaceError(`Failed to generate Full Assessment PDF: ${err?.message || err}`);
+        }
+    };
+    const runTracePdf = async () => {
+        try {
+            clearWorkspaceError();
+            await downloadTraceabilityPdf();
+        } catch (err) {
+            showWorkspaceError(`Failed to generate Traceability PDF: ${err?.message || err}`);
+        }
+    };
+
+    $('downloadPdfBtn')?.addEventListener('click', runFullPdf);
+    $('reportDownloadFullBtn')?.addEventListener('click', runFullPdf);
+    $('reportDownloadTraceBtn')?.addEventListener('click', runTracePdf);
+    $('reportPrintBtn')?.addEventListener('click', triggerPrintReport);
 
     $('doneBtn')?.addEventListener('click', () => {
         buildReport();
@@ -1342,6 +1774,7 @@ function bootstrap() {
         renderMatrixAndWeights();
         renderAssessment();
         renderModules();
+        initTwinControls();
         exitToPublic('home');
     });
 
@@ -1349,7 +1782,9 @@ function bootstrap() {
     document.querySelectorAll('.side-menu button[data-page]').forEach((btn) => {
         btn.addEventListener('click', () => {
             const page = btn.dataset.page;
-            if (page === 'matrix' || page === 'assessment') {
+            if (page === 'projects') {
+                renderProjectsPage();
+            } else if (page === 'matrix' || page === 'assessment') {
                 if (!runSetupValidation()) {
                     navigateWorkspace('setup');
                     return;
@@ -1360,6 +1795,8 @@ function bootstrap() {
                 renderModules();
             } else if (page === 'dashboard') {
                 renderAssessmentDashboard();
+            } else if (page === 'twin') {
+                initTwinControls();
             } else if (page === 'integrated') {
                 if (!state.twin.executed) {
                     setText('twinAlert', 'Complete the Digital Regulatory Twin before opening the Integrated Dashboard.');
@@ -1383,7 +1820,7 @@ function bootstrap() {
         });
     });
 
-    // Live setup field sync
+    // Live setup field sync + autosave
     [
         'productName',
         'productInternalId',
@@ -1396,8 +1833,14 @@ function bootstrap() {
         'siteOfAction',
         'developmentStage'
     ].forEach((id) => {
-        $(id)?.addEventListener('input', readProductFields);
-        $(id)?.addEventListener('change', readProductFields);
+        $(id)?.addEventListener('input', () => {
+            readProductFields();
+            triggerAutosave();
+        });
+        $(id)?.addEventListener('change', () => {
+            readProductFields();
+            triggerAutosave();
+        });
     });
 
     const initialView = ROUTE_TO_VIEW[window.location.pathname] || 'home';
@@ -1414,6 +1857,7 @@ function bootstrap() {
     renderMatrixAndWeights();
     renderAssessment();
     renderModules();
+    initTwinControls();
     renderAssessmentDashboard();
 }
 

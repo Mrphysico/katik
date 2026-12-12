@@ -105,7 +105,7 @@ describe('Stage 1 — Identity, Ownership & New Pages', () => {
         buildReport();
 
         const pages = document.querySelectorAll('#reportPrintArea .report-page');
-        expect(pages).toHaveLength(5);
+        expect(pages).toHaveLength(10);
         pages.forEach((page) => {
             expect(page.textContent).toContain('© 2026 Atharva Joshi. All Rights Reserved.');
             expect(page.textContent).toContain('PADE – PA-ITD Digital Regulatory Twin | Version 1.0.0');

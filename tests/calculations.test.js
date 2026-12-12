@@ -9,7 +9,7 @@ import {
     computeProductCompleteness,
     normalizeWeights,
     percentile,
-    runTwinSimulation
+    runTwinScenarios
 } from '../js/calculations.js';
 import { createConstituent, createInitialState } from '../js/state.js';
 
@@ -198,9 +198,9 @@ describe('Stage 2 — Pure AW-PMOA, Risk, Normalization & Index Formulas', () =>
         expect(res.explanations.rci.steps.length).toBeGreaterThan(0);
         expect(res.explanations.pci.output).toBe(`${Math.round(res.pci)} / 100`);
 
-        const twin = runTwinSimulation(res, 200);
+        const twin = runTwinScenarios(state);
         expect(twin.executed).toBe(true);
-        expect(twin.pathways).toHaveLength(11);
+        expect(twin.scenarios).toHaveLength(3);
         expect(percentile([10, 20, 30], 0.5)).toBe(20);
         expect(classifyPMOA(4.6)).toBe('Dominant PMOA Contribution');
         expect(classifyRisk(4)).toBe('High Risk');
