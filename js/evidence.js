@@ -10,8 +10,8 @@ import {
     EVIDENCE_CLASSIFICATIONS,
     EVIDENCE_STATUSES,
     EVIDENCE_TYPES,
-    LEGACY_M0_CHECKLIST_MAP,
-    M0_CHECKLIST
+    LEGACY_CHECKLIST_MAPS,
+    MODULE_INFO
 } from './config.js';
 
 export const MAX_EVIDENCE_PDF_BYTES = 10 * 1024 * 1024; // 10 MB maximum PDF upload
@@ -52,16 +52,22 @@ export function nextEvidenceVersion(currentVersion) {
 }
 
 /**
- * Migrates legacy M0 checklist keys (M0-1..M0-3) to the 15-item 0.1..0.15 checklist
- * or falls back to Supplemental ('') with a clear notice so existing data never breaks.
+ * Migrates legacy M0 (M0-1..M0-3) and M1 (M1-1..M1-3) checklist keys to their
+ * updated IDs (0.1..0.15 and 1.1..1.18) or falls back to Supplemental ('') with a
+ * clear notice so existing evidence records never break.
  */
-export function migrateLegacyM0EvidenceItems(evidenceItems = []) {
-    const validM0Keys = new Set(M0_CHECKLIST.map((item) => item.key));
+export function migrateLegacyEvidenceItems(evidenceItems = []) {
     return (evidenceItems || []).map((item) => {
-        if (!item || item.moduleCode !== 'M0' || !item.checklistItemKey) return item;
+        if (!item || !item.moduleCode || !item.checklistItemKey) return item;
+        const legacyMap = LEGACY_CHECKLIST_MAPS[item.moduleCode];
+        const checklist = MODULE_INFO[item.moduleCode]?.checklist;
+        if (!legacyMap || !checklist) return item;
+
+        const validKeys = new Set(checklist.map((entry) => entry.key));
         const rawKey = String(item.checklistItemKey).trim();
-        if (validM0Keys.has(rawKey)) return item;
-        const mappedKey = LEGACY_M0_CHECKLIST_MAP[rawKey];
+        if (validKeys.has(rawKey)) return item;
+
+        const mappedKey = legacyMap[rawKey];
         if (mappedKey) {
             return {
                 ...item,
@@ -74,10 +80,12 @@ export function migrateLegacyM0EvidenceItems(evidenceItems = []) {
             ...item,
             checklistItemKey: '',
             legacyMigratedFrom: item.legacyMigratedFrom || rawKey,
-            legacyMigrationNote: `Moved unmapped legacy checklist ID ${rawKey} to Supplemental M0`
+            legacyMigrationNote: `Moved unmapped legacy checklist ID ${rawKey} to Supplemental ${item.moduleCode}`
         };
     });
 }
+
+export const migrateLegacyM0EvidenceItems = migrateLegacyEvidenceItems;
 
 /**
  * Returns human-readable references if an evidence record is cited in C1–C5 scores,

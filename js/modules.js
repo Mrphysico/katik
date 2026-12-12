@@ -777,16 +777,30 @@ export function renderEvidenceRegistryTable() {
     });
 }
 
-function renderM0WorkflowStepper(code, modMetrics) {
-    if (code !== 'M0') return '';
+function renderModuleWorkflowStepper(code, modMetrics) {
+    const stepperMeta = {
+        M0: {
+            colsClass: '',
+            ariaLabel: 'M0 15-step regulatory workflow',
+            heading: 'Module M0 Workflow — 15 Required Steps (Click any step to jump to its checklist row)'
+        },
+        M1: {
+            colsClass: 'cols-4',
+            ariaLabel: 'M1 18-step regulatory strategy workflow',
+            heading: 'Module M1 Workflow — 18 Regulatory Strategy Steps (Click any step to jump to its checklist row)'
+        }
+    }[code];
+    if (!stepperMeta) return '';
     const arrowSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>`;
+    const stepClass = `${code.toLowerCase()}-step-btn`;
+    const totalSteps = modMetrics.items.length;
     const stepsHtml = modMetrics.items
         .map(
-            (item) => `
-        <button type="button" class="m0-step-btn status-${escapeHtml(item.bucket)}" data-jump-req="${code}-${escapeHtml(item.key)}" title="${escapeHtml(item.label)} — ${escapeHtml(item.status)}">
+            (item, idx) => `
+        <button type="button" class="module-step-btn ${stepClass} status-${escapeHtml(item.bucket)}" data-jump-req="${code}-${escapeHtml(item.key)}" title="${escapeHtml(item.label)} — ${escapeHtml(item.status)}">
             <span class="m0-step-head">
                 <span class="m0-step-id">${escapeHtml(item.key)}</span>
-                ${arrowSvg}
+                ${idx < totalSteps - 1 ? arrowSvg : '<span class="step-terminal-dot" aria-hidden="true"></span>'}
             </span>
             <span class="m0-step-title">${escapeHtml(item.label)}</span>
         </button>
@@ -795,9 +809,9 @@ function renderM0WorkflowStepper(code, modMetrics) {
         .join('');
 
     return `
-        <div class="m0-stepper-wrap" role="region" aria-label="M0 15-step regulatory workflow">
+        <div class="m0-stepper-wrap" role="region" aria-label="${escapeHtml(stepperMeta.ariaLabel)}">
             <div class="m0-stepper-title">
-                <strong>Module M0 Workflow — 15 Required Steps (Click any step to jump to its checklist row)</strong>
+                <strong>${escapeHtml(stepperMeta.heading)}</strong>
                 <div class="m0-stepper-legend">
                     <span class="pill good">Accepted</span>
                     <span class="pill info">Uploaded / Under review</span>
@@ -805,7 +819,7 @@ function renderM0WorkflowStepper(code, modMetrics) {
                     <span class="pill">Missing</span>
                 </div>
             </div>
-            <div class="m0-stepper-grid">${stepsHtml}</div>
+            <div class="m0-stepper-grid ${stepperMeta.colsClass}">${stepsHtml}</div>
         </div>
     `;
 }
@@ -967,7 +981,7 @@ export function renderModules() {
                 </div>
             </div>
 
-            ${renderM0WorkflowStepper(code, modMetrics)}
+            ${renderModuleWorkflowStepper(code, modMetrics)}
 
             <div class="progress" aria-label="${escapeHtml(code)} checklist completion">
                 <span style="width:${Math.round(modMetrics.completenessPct)}%"></span>

@@ -1004,6 +1004,7 @@ function buildExplanations(ctx) {
         inputs: [
             { label: 'Completed (Accepted)', value: `${ctx.docMetrics.moduleSummary.totalCompleted} / ${ctx.docMetrics.moduleSummary.totalRequired}` },
             { label: 'M0 Regulatory Intelligence', value: `${ctx.docMetrics.moduleSummary.byModule.M0?.completedCount || 0} / ${ctx.docMetrics.moduleSummary.byModule.M0?.totalRequired || 15}` },
+            { label: 'M1 Administrative & Regulatory Strategy', value: `${ctx.docMetrics.moduleSummary.byModule.M1?.completedCount || 0} / ${ctx.docMetrics.moduleSummary.byModule.M1?.totalRequired || 18}` },
             { label: 'Pending Review / Revision', value: `${ctx.docMetrics.moduleSummary.totalPending}` },
             { label: 'Rejected', value: `${ctx.docMetrics.moduleSummary.totalRejected}` },
             { label: 'Missing (Not Uploaded)', value: `${ctx.docMetrics.moduleSummary.totalMissing}` }
@@ -1019,6 +1020,9 @@ function buildExplanations(ctx) {
                       `${ctx.docMetrics.moduleSummary.totalMissing} required document(s) missing across M0–M6`,
                       ...(ctx.docMetrics.moduleSummary.byModule.M0?.missingKeys?.length
                           ? [`M0 missing IDs: ${ctx.docMetrics.moduleSummary.byModule.M0.missingKeys.join(', ')}`]
+                          : []),
+                      ...(ctx.docMetrics.moduleSummary.byModule.M1?.missingKeys?.length
+                          ? [`M1 missing IDs: ${ctx.docMetrics.moduleSummary.byModule.M1.missingKeys.join(', ')}`]
                           : [])
                   ]
                 : [],
@@ -1156,7 +1160,7 @@ export function analyzeEvidenceHarmonization(inputState, computedResults) {
     });
 
     // 4. Consistency & Source Reliability (0–100)
-    const totalReq = computedResults?.moduleSummary?.totalRequired || 34;
+    const totalReq = computedResults?.moduleSummary?.totalRequired || 49;
     const missingRatio = clamp((computedResults?.moduleSummary?.totalMissing || 0) / totalReq, 0, 1);
     const hasAnyInput = activeEvidence.length > 0 || (computedResults?.primaryScore ?? null) !== null;
 

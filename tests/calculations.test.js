@@ -161,10 +161,18 @@ describe('Stage 2 — Pure AW-PMOA, Risk, Normalization & Index Formulas', () =>
             c.supportingEvidence = 'CSR-001';
             c.regulatoryReference = '21 CFR 3.2(e)';
         });
+        const m1Keys = [
+            '1.1', '1.2', '1.3', '1.4', '1.5', '1.6',
+            '1.7', '1.8', '1.9', '1.10', '1.11', '1.12',
+            '1.13', '1.14', '1.15', '1.16', '1.17', '1.18'
+        ];
         state.evidenceItems = [
-            { moduleCode: 'M1', checklistItemKey: 'M1-1', status: 'Accepted', evidenceCode: 'EVD-M1-001' },
-            { moduleCode: 'M1', checklistItemKey: 'M1-2', status: 'Accepted', evidenceCode: 'EVD-M1-002' },
-            { moduleCode: 'M1', checklistItemKey: 'M1-3', status: 'Accepted', evidenceCode: 'EVD-M1-003' },
+            ...m1Keys.map((key, idx) => ({
+                moduleCode: 'M1',
+                checklistItemKey: key,
+                status: 'Accepted',
+                evidenceCode: `EVD-M1-${String(idx + 1).padStart(3, '0')}`
+            })),
             { moduleCode: 'M6', checklistItemKey: 'M6-1', status: 'Accepted', evidenceCode: 'EVD-M6-001' },
             { moduleCode: 'M6', checklistItemKey: 'M6-2', status: 'Accepted', evidenceCode: 'EVD-M6-002' },
             { moduleCode: 'M6', checklistItemKey: 'M6-3', status: 'Accepted', evidenceCode: 'EVD-M6-003' }
@@ -176,8 +184,8 @@ describe('Stage 2 — Pure AW-PMOA, Risk, Normalization & Index Formulas', () =>
         expect(constComp.score).toBe(100);
 
         const res = computeAllResults(state);
-        // 6 Accepted out of 34 total required checklist items across M0(15)+M1(3)+M2(3)+M3(4)+M4(3)+M5(3)+M6(3)
-        const expectedM = (6 / 34) * 100;
+        // 21 Accepted out of 49 total required checklist items across M0(15)+M1(18)+M2(3)+M3(4)+M4(3)+M5(3)+M6(3)
+        const expectedM = (21 / 49) * 100;
         const expectedE = (expectedM + 100) / 2;
         const expectedJ = 100;
         const expectedC = 100;
@@ -185,7 +193,7 @@ describe('Stage 2 — Pure AW-PMOA, Risk, Normalization & Index Formulas', () =>
         const expectedRCI = 0.25 * expectedE + 0.20 * expectedJ + 0.20 * expectedC + 0.15 * expectedS + 0.20 * expectedM;
         expect(res.rci).toBeCloseTo(expectedRCI, 5);
 
-        // P=100, K=100, A=100, D=6/34*100, G=100 (jurisdiction + M1 100% + M6 100%)
+        // P=100, K=100, A=100, D=21/49*100, G=100 (jurisdiction + M1 100% + M6 100%)
         const expectedPCI = 0.20 * 100 + 0.20 * 100 + 0.20 * 100 + 0.20 * expectedM + 0.20 * 100;
         expect(res.pci).toBeCloseTo(expectedPCI, 5);
 

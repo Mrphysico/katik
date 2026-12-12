@@ -496,6 +496,182 @@ export const LEGACY_M0_CHECKLIST_MAP = Object.freeze({
     'M0-3': '0.8'
 });
 
+export const M1_CHECKLIST = Object.freeze([
+    {
+        id: '1.1',
+        key: '1.1',
+        title: 'Administrative Information',
+        label: 'Administrative Information',
+        description: 'Core submission identifiers, dossier control records, forms, and cover administrative metadata.',
+        module: 'M1',
+        required: true
+    },
+    {
+        id: '1.2',
+        key: '1.2',
+        title: 'Applicant/Sponsor Information',
+        label: 'Applicant/Sponsor Information',
+        description: 'Legal sponsor/applicant entity details, authorized regulatory representative, and contact records.',
+        module: 'M1',
+        required: true
+    },
+    {
+        id: '1.3',
+        key: '1.3',
+        title: 'Product Regulatory History',
+        label: 'Product Regulatory History',
+        description: 'Prior INDs, IDEs, PMAs, NDAs, BLAs, 510(k)s, foreign authorizations, and historical agency actions.',
+        module: 'M1',
+        required: true
+    },
+    {
+        id: '1.4',
+        key: '1.4',
+        title: 'Regulatory Classification Statement',
+        label: 'Regulatory Classification Statement',
+        description: 'Formal regulatory classification basis under applicable drug, biologic, medical-device, or combination provisions.',
+        module: 'M1',
+        required: true
+    },
+    {
+        id: '1.5',
+        key: '1.5',
+        title: 'Combination Product Designation',
+        label: 'Combination Product Designation',
+        description: 'Written combination product status determination under 21 CFR Part 3 (or global equivalent).',
+        module: 'M1',
+        required: true
+    },
+    {
+        id: '1.6',
+        key: '1.6',
+        title: 'PMOA Justification',
+        label: 'PMOA Justification',
+        description: 'Detailed regulatory narrative justifying the Primary Mode of Action (AW-PMOA output & scientific basis).',
+        module: 'M1',
+        required: true
+    },
+    {
+        id: '1.7',
+        key: '1.7',
+        title: 'Regulatory Pathway Justification',
+        label: 'Regulatory Pathway Justification',
+        description: 'Selection rationale for the chosen marketing application pathway across target jurisdictions.',
+        module: 'M1',
+        required: true
+    },
+    {
+        id: '1.8',
+        key: '1.8',
+        title: 'FDA Jurisdiction and Center Assignment',
+        label: 'FDA Jurisdiction and Center Assignment',
+        description: 'Lead FDA Center (CDER, CBER, CDRH) assignment rationale, OCP RFD records, and inter-center consult roles.',
+        module: 'M1',
+        required: true
+    },
+    {
+        id: '1.9',
+        key: '1.9',
+        title: 'Regulatory Strategy',
+        label: 'Regulatory Strategy',
+        description: 'Master global and regional regulatory filing plan sequencing nonclinical, CMC/quality, and clinical milestones.',
+        module: 'M1',
+        required: true
+    },
+    {
+        id: '1.10',
+        key: '1.10',
+        title: 'FDA Interaction and Meeting Strategy',
+        label: 'FDA Interaction and Meeting Strategy',
+        description: 'Planned Pre-RFD, Pre-IND, Pre-Sub (Q-Sub), End-of-Phase, and agency correspondence governance.',
+        module: 'M1',
+        required: true
+    },
+    {
+        id: '1.11',
+        key: '1.11',
+        title: 'Pre-Submission Strategy',
+        label: 'Pre-Submission Strategy',
+        description: 'Pre-submission briefing package plan, key regulatory questions, and agency feedback alignment objectives.',
+        module: 'M1',
+        required: true
+    },
+    {
+        id: '1.12',
+        key: '1.12',
+        title: 'Application/Submissions Strategy',
+        label: 'Application/Submissions Strategy',
+        description: 'Dossier structure (eCTD/STED/hybrid), filing waves, cross-referenced master files, and submission timeline plan.',
+        module: 'M1',
+        required: true
+    },
+    {
+        id: '1.13',
+        key: '1.13',
+        title: 'Global Regulatory Jurisdiction Mapping',
+        label: 'Global Regulatory Jurisdiction Mapping',
+        description: 'Cross-jurisdiction requirement matrix mapping USFDA, EMA, CDSCO, PMDA, and MHRA regulatory differences.',
+        module: 'M1',
+        required: true
+    },
+    {
+        id: '1.14',
+        key: '1.14',
+        title: 'Labeling Strategy',
+        label: 'Labeling Strategy',
+        description: 'Target Product Profile, Prescribing Information, UDI/device labeling alignment, and core safety labeling strategy.',
+        module: 'M1',
+        required: true
+    },
+    {
+        id: '1.15',
+        key: '1.15',
+        title: 'Instructions for Use',
+        label: 'Instructions for Use',
+        description: 'Human-factors validated Instructions for Use (IFU) plan covering constituent delivery, handling, and disposal.',
+        module: 'M1',
+        required: true
+    },
+    {
+        id: '1.16',
+        key: '1.16',
+        title: 'Regulatory Commitments',
+        label: 'Regulatory Commitments',
+        description: 'Tracked pre-approval agreements, post-marketing requirements (PMRs/PMCs), and authority commitments register.',
+        module: 'M1',
+        required: true
+    },
+    {
+        id: '1.17',
+        key: '1.17',
+        title: 'Regulatory Traceability Matrix',
+        label: 'Regulatory Traceability Matrix',
+        description: 'End-to-end linkage between M0–M6 documentation, PMOA criteria, quality attributes, and regulatory claims.',
+        module: 'M1',
+        required: true
+    },
+    {
+        id: '1.18',
+        key: '1.18',
+        title: 'Post-Market Strategy',
+        label: 'Post-Market Strategy',
+        description: 'Combination product post-marketing safety reporting (21 CFR Part 4B), PMS plan, and change-control governance.',
+        module: 'M1',
+        required: true
+    }
+]);
+
+export const LEGACY_M1_CHECKLIST_MAP = Object.freeze({
+    'M1-1': '1.7',
+    'M1-2': '1.10',
+    'M1-3': '1.12'
+});
+
+export const LEGACY_CHECKLIST_MAPS = Object.freeze({
+    M0: LEGACY_M0_CHECKLIST_MAP,
+    M1: LEGACY_M1_CHECKLIST_MAP
+});
+
 export const MODULE_INFO = Object.freeze({
     M0: {
         code: 'M0',
@@ -507,11 +683,7 @@ export const MODULE_INFO = Object.freeze({
         code: 'M1',
         title: 'Administrative & Regulatory Strategy',
         summary: 'Regulatory pathway, application type, jurisdiction and administrative records.',
-        checklist: [
-            { key: 'M1-1', label: 'Jurisdictional Regulatory Pathway Assessment', required: true },
-            { key: 'M1-2', label: 'Pre-Submission / RFD Administrative Correspondence', required: true },
-            { key: 'M1-3', label: 'Application Type & Submission Plan Record', required: true }
-        ]
+        checklist: M1_CHECKLIST
     },
     M2: {
         code: 'M2',

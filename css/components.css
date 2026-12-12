@@ -917,7 +917,20 @@ input[type="file"] {
     gap: 8px;
 }
 
-.m0-step-btn {
+.m0-stepper-grid.cols-4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.step-terminal-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    opacity: 0.7;
+}
+
+.m0-step-btn,
+.module-step-btn {
     position: relative;
     display: flex;
     flex-direction: column;
@@ -935,7 +948,9 @@ input[type="file"] {
 }
 
 .m0-step-btn:hover,
-.m0-step-btn:focus-visible {
+.m0-step-btn:focus-visible,
+.module-step-btn:hover,
+.module-step-btn:focus-visible {
     transform: translateY(-1px);
     outline: 2px solid #79a8ff;
     outline-offset: 1px;
@@ -963,40 +978,47 @@ input[type="file"] {
     font-weight: 600;
 }
 
-.m0-step-btn.status-completed {
+.m0-step-btn.status-completed,
+.module-step-btn.status-completed {
     border-color: rgba(53, 211, 154, 0.55);
     background: rgba(53, 211, 154, 0.12);
     color: #c2f5df;
 }
 
-.m0-step-btn.status-completed .m0-step-id {
+.m0-step-btn.status-completed .m0-step-id,
+.module-step-btn.status-completed .m0-step-id {
     background: rgba(53, 211, 154, 0.28);
     color: #8bf0c7;
 }
 
-.m0-step-btn.status-pending {
+.m0-step-btn.status-pending,
+.module-step-btn.status-pending {
     border-color: rgba(91, 140, 255, 0.55);
     background: rgba(91, 140, 255, 0.12);
     color: #dce9ff;
 }
 
-.m0-step-btn.status-pending .m0-step-id {
+.m0-step-btn.status-pending .m0-step-id,
+.module-step-btn.status-pending .m0-step-id {
     background: rgba(91, 140, 255, 0.28);
     color: #adc9ff;
 }
 
-.m0-step-btn.status-rejected {
+.m0-step-btn.status-rejected,
+.module-step-btn.status-rejected {
     border-color: rgba(255, 107, 107, 0.55);
     background: rgba(255, 107, 107, 0.12);
     color: #ffd5d5;
 }
 
-.m0-step-btn.status-rejected .m0-step-id {
+.m0-step-btn.status-rejected .m0-step-id,
+.module-step-btn.status-rejected .m0-step-id {
     background: rgba(255, 107, 107, 0.3);
     color: #ffb0b0;
 }
 
-.m0-step-btn.status-missing {
+.m0-step-btn.status-missing,
+.module-step-btn.status-missing {
     border-color: rgba(158, 172, 192, 0.25);
     background: rgba(255, 255, 255, 0.025);
 }
@@ -1086,13 +1108,15 @@ input[type="file"] {
 }
 
 @media (max-width: 1000px) {
-    .m0-stepper-grid {
+    .m0-stepper-grid,
+    .m0-stepper-grid.cols-4 {
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 }
 
 @media (max-width: 650px) {
-    .m0-stepper-grid {
+    .m0-stepper-grid,
+    .m0-stepper-grid.cols-4 {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .toast-region {

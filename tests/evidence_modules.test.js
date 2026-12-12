@@ -103,9 +103,9 @@ describe('Stage 3 — PA-ITD M0–M6 Modules & Evidence Management Engine', () =
         expect(m3.submissionPct).toBeCloseTo(50, 5); // (1 Accepted + 1 Pending)/4 = 50%
 
         const summary = computeAllModuleMetrics(evidenceItems);
-        expect(summary.totalRequired).toBe(34);
+        expect(summary.totalRequired).toBe(49);
         expect(summary.totalCompleted).toBe(1);
-        expect(summary.overallCompletenessPct).toBeCloseTo((1 / 34) * 100, 5);
+        expect(summary.overallCompletenessPct).toBeCloseTo((1 / 49) * 100, 5);
     });
 
     it('computes client-side SHA-256 hash matching Node crypto digest and supports metadata search & validation', async () => {
@@ -208,7 +208,7 @@ describe('Stage 3 — PA-ITD M0–M6 Modules & Evidence Management Engine', () =
 
         expect(state.evidenceItems[0].status).toBe('Accepted');
         expect(state.evidenceItems[0].traceability.risk).toBe('R002');
-        expect(document.getElementById('moduleCoverage').textContent).toBe('3%'); // 1/34 = 2.94% -> 3%
+        expect(document.getElementById('moduleCoverage').textContent).toBe('2%'); // 1/49 = 2.04% -> 2%
 
         await openPdfPreview('EVD-M0-001');
         expect(document.getElementById('pdfPreviewModal').classList.contains('hidden')).toBe(false);

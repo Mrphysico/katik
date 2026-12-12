@@ -7,7 +7,7 @@
 import { APP_META, CRITERIA, METHODOLOGY_VERSION, MODULE_INFO } from './config.js';
 import { computeAllResults } from './calculations.js';
 import { canDeleteEvidence } from './auth.js';
-import { migrateLegacyM0EvidenceItems } from './evidence.js';
+import { migrateLegacyEvidenceItems } from './evidence.js';
 import { createConstituent, createInitialModulesState, createInitialState, state } from './state.js';
 import { isSupabaseConfigured, supabase } from '../src/js/supabaseClient.js';
 
@@ -639,7 +639,7 @@ export async function restoreProjectById(projectId) {
             state.weightConfig.modifiedAt = latestWeight.created_at;
         }
 
-        state.evidenceItems = migrateLegacyM0EvidenceItems(
+        state.evidenceItems = migrateLegacyEvidenceItems(
             (evRes.data || []).map((e) => ({
                 evidenceCode: e.evidence_code,
                 moduleCode: e.module_code,
@@ -845,7 +845,7 @@ export function applyImportedPayload(payload) {
     }));
     state.weightConfig = payload.weightConfig || fresh.weightConfig;
     state.modules = { ...fresh.modules, ...(payload.modules || {}) };
-    state.evidenceItems = migrateLegacyM0EvidenceItems(
+    state.evidenceItems = migrateLegacyEvidenceItems(
         (payload.evidenceItems || []).map((e) => ({ ...e, localFile: null }))
     );
     state.evidenceCounter = state.evidenceItems.length;

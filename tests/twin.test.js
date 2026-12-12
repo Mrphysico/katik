@@ -25,7 +25,7 @@ describe('Stage 4 — Digital Regulatory Twin (Data Acquisition, Harmonization, 
             {
                 evidenceCode: 'EVD-M1-002',
                 moduleCode: 'M1',
-                checklistItemKey: 'M1-1',
+                checklistItemKey: '1.1',
                 documentTitle: 'Doc Two',
                 version: '1.0',
                 status: 'Uploaded',
