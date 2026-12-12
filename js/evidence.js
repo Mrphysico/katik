@@ -52,9 +52,9 @@ export function nextEvidenceVersion(currentVersion) {
 }
 
 /**
- * Migrates legacy M0 (M0-1..M0-3), M1 (M1-1..M1-3), M2 (M2-1..M2-3), and
- * M4 (M4-1..M4-3) checklist keys to their updated IDs (or Supplemental '' when
- * configured/unmapped) so existing evidence records are preserved cleanly.
+ * Migrates legacy M0 (M0-1..M0-3), M1 (M1-1..M1-3), M2 (M2-1..M2-3),
+ * M4 (M4-1..M4-3), and M5 (M5-1..M5-3) checklist keys to their updated IDs
+ * (or Supplemental '' when configured/unmapped) so existing evidence stays intact.
  */
 export function migrateLegacyEvidenceItems(evidenceItems = []) {
     return (evidenceItems || []).map((item) => {

@@ -103,7 +103,7 @@ describe('Module M4 20-Item Grouped Nonclinical Checklist, Stepper, Links, Migra
         expect(M4_CHECKLIST.every((item) => item.module === 'M4' && item.id === item.key && item.group)).toBe(true);
     });
 
-    it('computes M4 overall and per-group completion % out of 20, missing IDs, and 80 total items', () => {
+    it('computes M4 overall and per-group completion % out of 20, missing IDs, and 100 total items', () => {
         const items = [
             // Group 1 (5 items): 2 Accepted -> 40%, 1 Uploaded
             createEvidenceRecord({ moduleCode: 'M4', checklistItemKey: '4.1', evidenceCode: 'EVD-M4-001', status: 'Accepted' }),
@@ -164,7 +164,7 @@ describe('Module M4 20-Item Grouped Nonclinical Checklist, Stepper, Links, Migra
         expect(noReviewM4.groupSummary[0].completedCount).toBe(3);
 
         const summary = computeAllModuleMetrics(items);
-        expect(summary.totalRequired).toBe(80); // 15 + 18 + 17 + 4 + 20 + 3 + 3
+        expect(summary.totalRequired).toBe(100); // 15 + 18 + 17 + 4 + 20 + 23 + 3
         expect(summary.totalCompleted).toBe(9);
     });
 
@@ -327,6 +327,6 @@ describe('Module M4 20-Item Grouped Nonclinical Checklist, Stepper, Links, Migra
         expect(after.moduleSummary.byModule.M4.completenessPct).toBe(0);
         expect(after.moduleSummary.byModule.M4.groupSummary.every((g) => g.completenessPct === 0)).toBe(true);
         const twinOut = runTwinScenarios(state);
-        expect(twinOut.scenarios[0].results.evidenceGapCount).toBeGreaterThanOrEqual(80);
+        expect(twinOut.scenarios[0].results.evidenceGapCount).toBeGreaterThanOrEqual(100);
     });
 });

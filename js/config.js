@@ -1077,11 +1077,264 @@ export const LEGACY_M4_CHECKLIST_MAP = Object.freeze({
     'M4-3': '4.13'
 });
 
+/**
+ * Module M5 required 23-item grouped checklist (single source of truth).
+ * IDs 5.1 through 5.23 organized into 5 groups (5 / 5 / 5 / 5 / 3 items).
+ */
+export const M5_CHECKLIST = Object.freeze([
+    // Group 1: Strategy & Study Design (5 items)
+    {
+        id: '5.1',
+        key: '5.1',
+        title: 'Clinical Development Strategy',
+        label: 'Clinical Development Strategy',
+        description: 'Overall clinical development roadmap bridging drug, biologic, and device clinical evidence needs.',
+        group: 'Strategy & Study Design',
+        module: 'M5',
+        required: true
+    },
+    {
+        id: '5.2',
+        key: '5.2',
+        title: 'Clinical Investigation',
+        label: 'Clinical Investigation',
+        description: 'Clinical trial and IDE/IND investigation master plan and trial objectives across phases.',
+        group: 'Strategy & Study Design',
+        module: 'M5',
+        required: true
+    },
+    {
+        id: '5.3',
+        key: '5.3',
+        title: 'Clinical Protocol',
+        label: 'Clinical Protocol',
+        description: 'Clinical study protocols, Statistical Analysis Plan, and inclusion/exclusion governance.',
+        group: 'Strategy & Study Design',
+        module: 'M5',
+        required: true
+    },
+    {
+        id: '5.4',
+        key: '5.4',
+        title: 'Study Population',
+        label: 'Study Population',
+        description: 'Target indication cohorts, demographics, baseline risk stratification, and subgroup definitions.',
+        group: 'Strategy & Study Design',
+        module: 'M5',
+        required: true
+    },
+    {
+        id: '5.5',
+        key: '5.5',
+        title: 'Dose/Exposure/Administration',
+        label: 'Dose/Exposure/Administration',
+        description: 'Clinical dosing regimens, systemic/local exposure justification, and administration schedules.',
+        group: 'Strategy & Study Design',
+        module: 'M5',
+        required: true
+    },
+
+    // Group 2: Procedure & Core Endpoints (5 items)
+    {
+        id: '5.6',
+        key: '5.6',
+        title: 'Device Use/Implantation Procedure',
+        label: 'Device Use/Implantation Procedure',
+        description: 'Clinical deployment, implantation/surgical instructions, user training, and procedural controls.',
+        group: 'Procedure & Core Endpoints',
+        module: 'M5',
+        required: true
+    },
+    {
+        id: '5.7',
+        key: '5.7',
+        title: 'Comparator Strategy',
+        label: 'Comparator Strategy',
+        description: 'Active control, placebo/sham, or standard-of-care comparator arms and constituent-contribution justification.',
+        group: 'Procedure & Core Endpoints',
+        module: 'M5',
+        required: true
+    },
+    {
+        id: '5.8',
+        key: '5.8',
+        title: 'Safety Endpoints',
+        label: 'Safety Endpoints',
+        description: 'Primary and secondary adverse event, serious adverse device effect (SADE), and monitoring endpoints.',
+        group: 'Procedure & Core Endpoints',
+        module: 'M5',
+        required: true
+    },
+    {
+        id: '5.9',
+        key: '5.9',
+        title: 'Efficacy Endpoints',
+        label: 'Efficacy Endpoints',
+        description: 'Primary and secondary therapeutic effectiveness outcome measures and responder definitions.',
+        group: 'Procedure & Core Endpoints',
+        module: 'M5',
+        required: true
+    },
+    {
+        id: '5.10',
+        key: '5.10',
+        title: 'Device Performance Endpoints',
+        label: 'Device Performance Endpoints',
+        description: 'Clinical technical success, delivery accuracy, usability/human factors, and malfunction rates.',
+        group: 'Procedure & Core Endpoints',
+        module: 'M5',
+        required: true
+    },
+
+    // Group 3: Integrated Endpoints & Safety (5 items)
+    {
+        id: '5.11',
+        key: '5.11',
+        title: 'Drug/Biologic Activity Endpoints',
+        label: 'Drug/Biologic Activity Endpoints',
+        description: 'Clinical pharmacodynamic, biomarker, pharmacokinetic, and biological activity outcome measures.',
+        group: 'Integrated Endpoints & Safety',
+        module: 'M5',
+        required: true
+    },
+    {
+        id: '5.12',
+        key: '5.12',
+        title: 'Interaction Endpoints',
+        label: 'Interaction Endpoints',
+        description: 'Clinical outcomes evaluating combined constituent synergy, additive effects, or device-mediated exposure.',
+        group: 'Integrated Endpoints & Safety',
+        module: 'M5',
+        required: true
+    },
+    {
+        id: '5.13',
+        key: '5.13',
+        title: 'Integrated Clinical Endpoints',
+        label: 'Integrated Clinical Endpoints',
+        description: 'Composite overall clinical success criteria unifying therapeutic efficacy, delivery, and safety.',
+        group: 'Integrated Endpoints & Safety',
+        module: 'M5',
+        required: true
+    },
+    {
+        id: '5.14',
+        key: '5.14',
+        title: 'PMOA-Related Clinical Evidence',
+        label: 'PMOA-Related Clinical Evidence',
+        description: 'Clinical dataset directly demonstrating the Primary Mode of Action in human subjects.',
+        group: 'Integrated Endpoints & Safety',
+        module: 'M5',
+        required: true
+    },
+    {
+        id: '5.15',
+        key: '5.15',
+        title: 'Clinical Safety Assessment',
+        label: 'Clinical Safety Assessment',
+        description: 'Integrated safety summary covering AEs, SAEs, immunogenicity, human factors, and device safety.',
+        group: 'Integrated Endpoints & Safety',
+        module: 'M5',
+        required: true
+    },
+
+    // Group 4: Efficacy, Failure & Benefit–Risk (5 items)
+    {
+        id: '5.16',
+        key: '5.16',
+        title: 'Clinical Efficacy Assessment',
+        label: 'Clinical Efficacy Assessment',
+        description: 'Pivotal and supportive efficacy outcomes confirming statistically and clinically meaningful benefit.',
+        group: 'Efficacy, Failure & Benefit–Risk',
+        module: 'M5',
+        required: true
+    },
+    {
+        id: '5.17',
+        key: '5.17',
+        title: 'Device Failure Analysis',
+        label: 'Device Failure Analysis',
+        description: 'Root-cause investigation of clinical device malfunctions, delivery failures, and misuse modes.',
+        group: 'Efficacy, Failure & Benefit–Risk',
+        module: 'M5',
+        required: true
+    },
+    {
+        id: '5.18',
+        key: '5.18',
+        title: 'Biological/Drug Failure Analysis',
+        label: 'Biological/Drug Failure Analysis',
+        description: 'Clinical lack-of-efficacy, loss-of-potency, immune clearance, or dose-failure evaluation.',
+        group: 'Efficacy, Failure & Benefit–Risk',
+        module: 'M5',
+        required: true
+    },
+    {
+        id: '5.19',
+        key: '5.19',
+        title: 'Interaction Failure Analysis',
+        label: 'Interaction Failure Analysis',
+        description: 'Analysis of unexpected adverse events or reduced performance from constituent-constituent interactions.',
+        group: 'Efficacy, Failure & Benefit–Risk',
+        module: 'M5',
+        required: true
+    },
+    {
+        id: '5.20',
+        key: '5.20',
+        title: 'Integrated Benefit–Risk Assessment',
+        label: 'Integrated Benefit–Risk Assessment',
+        description: 'Clinical benefit–risk synthesis integrating efficacy magnitudes, severity/probability risks, and mitigations.',
+        group: 'Efficacy, Failure & Benefit–Risk',
+        module: 'M5',
+        required: true
+    },
+
+    // Group 5: PMOA Link & Follow-Up (3 items)
+    {
+        id: '5.21',
+        key: '5.21',
+        title: 'Clinical Evidence–PMOA Relationship',
+        label: 'Clinical Evidence–PMOA Relationship',
+        description: 'Explicit scientific bridging tying observed clinical outcomes back to AW-PMOA mechanism scoring.',
+        group: 'PMOA Link & Follow-Up',
+        module: 'M5',
+        required: true
+    },
+    {
+        id: '5.22',
+        key: '5.22',
+        title: 'Long-Term Follow-Up',
+        label: 'Long-Term Follow-Up',
+        description: 'Longitudinal durability, late adverse event surveillance, and post-trial follow-up study plans.',
+        group: 'PMOA Link & Follow-Up',
+        module: 'M5',
+        required: true
+    },
+    {
+        id: '5.23',
+        key: '5.23',
+        title: 'Clinical Data Traceability',
+        label: 'Clinical Data Traceability',
+        description: 'End-to-end audit trail from CSR tables/listings and clinical datasets to regulatory conclusions.',
+        group: 'PMOA Link & Follow-Up',
+        module: 'M5',
+        required: true
+    }
+]);
+
+export const LEGACY_M5_CHECKLIST_MAP = Object.freeze({
+    'M5-1': '5.3',
+    'M5-2': '5.9',
+    'M5-3': '5.15'
+});
+
 export const LEGACY_CHECKLIST_MAPS = Object.freeze({
     M0: LEGACY_M0_CHECKLIST_MAP,
     M1: LEGACY_M1_CHECKLIST_MAP,
     M2: LEGACY_M2_CHECKLIST_MAP,
-    M4: LEGACY_M4_CHECKLIST_MAP
+    M4: LEGACY_M4_CHECKLIST_MAP,
+    M5: LEGACY_M5_CHECKLIST_MAP
 });
 
 export const MODULE_INFO = Object.freeze({
@@ -1122,13 +1375,9 @@ export const MODULE_INFO = Object.freeze({
     },
     M5: {
         code: 'M5',
-        title: 'Clinical Evidence',
-        summary: 'Clinical protocols, outcomes, safety and performance.',
-        checklist: [
-            { key: 'M5-1', label: 'Clinical Protocol & Endpoint Specification', required: true },
-            { key: 'M5-2', label: 'Clinical Efficacy & Performance Outcomes', required: true },
-            { key: 'M5-3', label: 'Clinical Safety & Human Factors Report', required: true }
-        ]
+        title: 'Integrated Clinical Documentation',
+        summary: 'Clinical strategy, study design, endpoints, safety, failure analysis, benefit–risk and PMOA-linked clinical evidence.',
+        checklist: M5_CHECKLIST
     },
     M6: {
         code: 'M6',

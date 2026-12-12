@@ -843,6 +843,11 @@ function renderModuleWorkflowStepper(code, modMetrics) {
             grouped: true,
             ariaLabel: 'M4 20-step grouped nonclinical documentation workflow',
             heading: 'Module M4 Workflow — 20 Nonclinical Steps Across 4 Groups (Click any step to jump to its checklist row)'
+        },
+        M5: {
+            grouped: true,
+            ariaLabel: 'M5 23-step grouped clinical documentation workflow',
+            heading: 'Module M5 Workflow — 23 Integrated Clinical Steps Across 5 Groups (Click any step to jump to its checklist row)'
         }
     }[code];
     if (!stepperMeta) return '';
@@ -898,12 +903,33 @@ function renderModuleWorkflowStepper(code, modMetrics) {
     `;
 }
 
+function formatPmoaAssessmentNote(computed, fallbackPrompt) {
+    if (computed?.primaryScore !== null && computed?.primaryScore !== undefined) {
+        return `Linked to PMOA assessment: ${computed.primaryContributor} (${computed.primaryScore.toFixed(2)}/5.00 — ${computed.classification})`;
+    }
+    return `Linked to PMOA assessment: ${fallbackPrompt}`;
+}
+
+function formatRiskRegisterNote(computed, { moduleCode, tagName, pattern, includeBenefitRisk = false }) {
+    const riskCount = state.risks?.length || 0;
+    const taggedCount = (state.risks || []).filter(
+        (r) => r.linkedModule === moduleCode || pattern.test(r.risk || '')
+    ).length;
+    const c5Part = computed?.highestRiskConstituent
+        ? `; C5 Risk ${computed.highestRiskConstituent.name}: ${computed.highestRiskConstituent.riskScore.toFixed(2)}`
+        : '';
+    const prefix = includeBenefitRisk ? 'Linked to Benefit–Risk & risk register' : 'Linked to risk register';
+    return riskCount > 0
+        ? `${prefix} (${riskCount} risk item(s), ${taggedCount} ${tagName}-tagged${c5Part}).`
+        : `${prefix} (no user-entered risks recorded yet${c5Part}).`;
+}
+
 function getChecklistItemContextNote(code, itemKey, computed) {
-    if (code === 'M2' && itemKey === '2.13') {
-        if (computed?.primaryScore !== null && computed?.primaryScore !== undefined) {
-            return `Linked to PMOA assessment: ${computed.primaryContributor} (${computed.primaryScore.toFixed(2)}/5.00 — ${computed.classification})`;
-        }
-        return 'Linked to PMOA assessment: complete C1–C4 assessment to display primary contributor score.';
+    if ((code === 'M2' && itemKey === '2.13') || (code === 'M5' && (itemKey === '5.14' || itemKey === '5.21'))) {
+        return formatPmoaAssessmentNote(
+            computed,
+            'complete C1–C4 assessment to display primary contributor score.'
+        );
     }
     if (code === 'M2' && itemKey === '2.14') {
         const riskCount = state.risks?.length || 0;
@@ -913,16 +939,19 @@ function getChecklistItemContextNote(code, itemKey, computed) {
         return `Linked to PMOA assessment & Benefit–Risk / Risk Register (${riskCount} register item(s); ${c5Part}).`;
     }
     if (code === 'M4' && itemKey === '4.19') {
-        const riskCount = state.risks?.length || 0;
-        const m4Risks = (state.risks || []).filter(
-            (r) => r.linkedModule === 'M4' || /nonclinical|tox|biocompat/i.test(r.risk || '')
-        ).length;
-        const c5Part = computed?.highestRiskConstituent
-            ? `; C5 Risk ${computed.highestRiskConstituent.name}: ${computed.highestRiskConstituent.riskScore.toFixed(2)}`
-            : '';
-        return riskCount > 0
-            ? `Linked to risk register (${riskCount} risk item(s), ${m4Risks} nonclinical-tagged${c5Part}).`
-            : `Linked to risk register (no user-entered risks recorded yet${c5Part}).`;
+        return formatRiskRegisterNote(computed, {
+            moduleCode: 'M4',
+            tagName: 'nonclinical',
+            pattern: /nonclinical|tox|biocompat/i
+        });
+    }
+    if (code === 'M5' && itemKey === '5.20') {
+        return formatRiskRegisterNote(computed, {
+            moduleCode: 'M5',
+            tagName: 'clinical',
+            pattern: /clinical|safety|efficacy|failure|benefit/i,
+            includeBenefitRisk: true
+        });
     }
     return '';
 }
