@@ -103,9 +103,9 @@ describe('Stage 3 — PA-ITD M0–M6 Modules & Evidence Management Engine', () =
         expect(m3.submissionPct).toBeCloseTo(50, 5); // (1 Accepted + 1 Pending)/4 = 50%
 
         const summary = computeAllModuleMetrics(evidenceItems);
-        expect(summary.totalRequired).toBe(63);
+        expect(summary.totalRequired).toBe(80);
         expect(summary.totalCompleted).toBe(1);
-        expect(summary.overallCompletenessPct).toBeCloseTo((1 / 63) * 100, 5);
+        expect(summary.overallCompletenessPct).toBeCloseTo((1 / 80) * 100, 5);
     });
 
     it('computes client-side SHA-256 hash matching Node crypto digest and supports metadata search & validation', async () => {
@@ -127,7 +127,7 @@ describe('Stage 3 — PA-ITD M0–M6 Modules & Evidence Management Engine', () =
         const rec = createEvidenceRecord({
             file: mockFile,
             moduleCode: 'M4',
-            checklistItemKey: 'M4-1',
+            checklistItemKey: '4.3',
             evidenceCode: generateEvidenceCode('M4', 1),
             classification: 'Nonclinical evidence',
             fileHashSha256: clientHash,
@@ -208,7 +208,7 @@ describe('Stage 3 — PA-ITD M0–M6 Modules & Evidence Management Engine', () =
 
         expect(state.evidenceItems[0].status).toBe('Accepted');
         expect(state.evidenceItems[0].traceability.risk).toBe('R002');
-        expect(document.getElementById('moduleCoverage').textContent).toBe('2%'); // 1/63 = 1.59% -> 2%
+        expect(document.getElementById('moduleCoverage').textContent).toBe('1%'); // 1/80 = 1.25% -> 1%
 
         await openPdfPreview('EVD-M0-001');
         expect(document.getElementById('pdfPreviewModal').classList.contains('hidden')).toBe(false);

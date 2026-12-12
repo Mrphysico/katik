@@ -838,6 +838,11 @@ function renderModuleWorkflowStepper(code, modMetrics) {
             grouped: true,
             ariaLabel: 'M2 17-step grouped integrated summaries workflow',
             heading: 'Module M2 Workflow — 17 Integrated Summary Steps Across 4 Groups (Click any step to jump to its checklist row)'
+        },
+        M4: {
+            grouped: true,
+            ariaLabel: 'M4 20-step grouped nonclinical documentation workflow',
+            heading: 'Module M4 Workflow — 20 Nonclinical Steps Across 4 Groups (Click any step to jump to its checklist row)'
         }
     }[code];
     if (!stepperMeta) return '';
@@ -906,6 +911,18 @@ function getChecklistItemContextNote(code, itemKey, computed) {
             ? `C5 Risk ${computed.highestRiskConstituent.name}: ${computed.highestRiskConstituent.riskScore.toFixed(2)}`
             : 'C5 risk score pending';
         return `Linked to PMOA assessment & Benefit–Risk / Risk Register (${riskCount} register item(s); ${c5Part}).`;
+    }
+    if (code === 'M4' && itemKey === '4.19') {
+        const riskCount = state.risks?.length || 0;
+        const m4Risks = (state.risks || []).filter(
+            (r) => r.linkedModule === 'M4' || /nonclinical|tox|biocompat/i.test(r.risk || '')
+        ).length;
+        const c5Part = computed?.highestRiskConstituent
+            ? `; C5 Risk ${computed.highestRiskConstituent.name}: ${computed.highestRiskConstituent.riskScore.toFixed(2)}`
+            : '';
+        return riskCount > 0
+            ? `Linked to risk register (${riskCount} risk item(s), ${m4Risks} nonclinical-tagged${c5Part}).`
+            : `Linked to risk register (no user-entered risks recorded yet${c5Part}).`;
     }
     return '';
 }
@@ -985,6 +1002,7 @@ export function renderModules() {
 
         const card = document.createElement('article');
         card.className = 'module-card-full';
+        card.dataset.moduleCard = code;
 
         const checklistRows = modMetrics.groupSummary?.length
             ? modMetrics.groupSummary

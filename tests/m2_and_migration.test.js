@@ -100,7 +100,7 @@ describe('Module M2 17-Item Grouped Checklist, Stepper, Links, Migration & Delet
         expect(M2_CHECKLIST.every((item) => item.module === 'M2' && item.id === item.key && item.group)).toBe(true);
     });
 
-    it('computes M2 overall and per-group completion % out of 17, missing IDs, and 63 total items', () => {
+    it('computes M2 overall and per-group completion % out of 17, missing IDs, and 80 total items', () => {
         const items = [
             // Group 1 (6 items): 3 Accepted -> 50%, 1 Uploaded
             createEvidenceRecord({ moduleCode: 'M2', checklistItemKey: '2.1', evidenceCode: 'EVD-M2-001', status: 'Accepted' }),
@@ -158,7 +158,7 @@ describe('Module M2 17-Item Grouped Checklist, Stepper, Links, Migration & Delet
         expect(noReviewM2.groupSummary[0].completedCount).toBe(4);
 
         const summary = computeAllModuleMetrics(items);
-        expect(summary.totalRequired).toBe(63); // 15 + 18 + 17 + 4 + 3 + 3 + 3
+        expect(summary.totalRequired).toBe(80); // 15 + 18 + 17 + 4 + 20 + 3 + 3
         expect(summary.totalCompleted).toBe(6);
     });
 
@@ -235,12 +235,14 @@ describe('Module M2 17-Item Grouped Checklist, Stepper, Links, Migration & Delet
         state.userRole = 'Regulatory Affairs Researcher';
         renderModules();
 
-        // 4-group stepper & table group headings
-        expect(document.querySelectorAll('[data-stepper-group]')).toHaveLength(4);
-        const m2Steps = document.querySelectorAll('.m2-step-btn');
+        // 4-group stepper & table group headings scoped to M2 card
+        const m2Card = document.querySelector('[data-module-card="M2"]');
+        expect(m2Card).not.toBeNull();
+        expect(m2Card.querySelectorAll('[data-stepper-group]')).toHaveLength(4);
+        const m2Steps = m2Card.querySelectorAll('.m2-step-btn');
         expect(m2Steps).toHaveLength(17);
-        expect(document.querySelectorAll('[data-group-heading]')).toHaveLength(4);
-        expect(document.querySelectorAll('[data-group-pill]')).toHaveLength(4);
+        expect(m2Card.querySelectorAll('[data-group-heading]')).toHaveLength(4);
+        expect(m2Card.querySelectorAll('[data-group-pill]')).toHaveLength(4);
 
         // Status classes & step arrows (first 16 have arrow SVG, step 17 ends cleanly)
         expect(document.querySelector('[data-jump-req="M2-2.14"]')?.classList.contains('status-completed')).toBe(true);
@@ -328,6 +330,6 @@ describe('Module M2 17-Item Grouped Checklist, Stepper, Links, Migration & Delet
         expect(after.moduleSummary.byModule.M2.completenessPct).toBe(0);
         expect(after.moduleSummary.byModule.M2.groupSummary.every((g) => g.completenessPct === 0)).toBe(true);
         const twinOut = runTwinScenarios(state);
-        expect(twinOut.scenarios[0].results.evidenceGapCount).toBeGreaterThanOrEqual(63);
+        expect(twinOut.scenarios[0].results.evidenceGapCount).toBeGreaterThanOrEqual(80);
     });
 });

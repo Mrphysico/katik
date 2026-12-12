@@ -1038,6 +1038,7 @@ function buildExplanations(ctx) {
             { label: 'M0 Regulatory Intelligence', value: `${ctx.docMetrics.moduleSummary.byModule.M0?.completedCount || 0} / ${ctx.docMetrics.moduleSummary.byModule.M0?.totalRequired || 15}` },
             { label: 'M1 Administrative & Regulatory Strategy', value: `${ctx.docMetrics.moduleSummary.byModule.M1?.completedCount || 0} / ${ctx.docMetrics.moduleSummary.byModule.M1?.totalRequired || 18}` },
             { label: 'M2 Integrated Product & Benefit–Risk Summaries', value: `${ctx.docMetrics.moduleSummary.byModule.M2?.completedCount || 0} / ${ctx.docMetrics.moduleSummary.byModule.M2?.totalRequired || 17}` },
+            { label: 'M4 Integrated Nonclinical Documentation', value: `${ctx.docMetrics.moduleSummary.byModule.M4?.completedCount || 0} / ${ctx.docMetrics.moduleSummary.byModule.M4?.totalRequired || 20}` },
             { label: 'Pending Review / Revision', value: `${ctx.docMetrics.moduleSummary.totalPending}` },
             { label: 'Rejected', value: `${ctx.docMetrics.moduleSummary.totalRejected}` },
             { label: 'Missing (Not Uploaded)', value: `${ctx.docMetrics.moduleSummary.totalMissing}` }
@@ -1059,6 +1060,9 @@ function buildExplanations(ctx) {
                           : []),
                       ...(ctx.docMetrics.moduleSummary.byModule.M2?.missingKeys?.length
                           ? [`M2 missing IDs: ${ctx.docMetrics.moduleSummary.byModule.M2.missingKeys.join(', ')}`]
+                          : []),
+                      ...(ctx.docMetrics.moduleSummary.byModule.M4?.missingKeys?.length
+                          ? [`M4 missing IDs: ${ctx.docMetrics.moduleSummary.byModule.M4.missingKeys.join(', ')}`]
                           : [])
                   ]
                 : [],
@@ -1196,7 +1200,7 @@ export function analyzeEvidenceHarmonization(inputState, computedResults) {
     });
 
     // 4. Consistency & Source Reliability (0–100)
-    const totalReq = computedResults?.moduleSummary?.totalRequired || 63;
+    const totalReq = computedResults?.moduleSummary?.totalRequired || 80;
     const missingRatio = clamp((computedResults?.moduleSummary?.totalMissing || 0) / totalReq, 0, 1);
     const hasAnyInput = activeEvidence.length > 0 || (computedResults?.primaryScore ?? null) !== null;
 

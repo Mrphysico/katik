@@ -857,10 +857,231 @@ export const LEGACY_M2_CHECKLIST_MAP = Object.freeze({
     'M2-3': ''
 });
 
+/**
+ * Module M4 required 20-item grouped checklist (single source of truth).
+ * IDs 4.1 through 4.20 organized into 4 groups (5 / 5 / 5 / 5 items).
+ */
+export const M4_CHECKLIST = Object.freeze([
+    // Group 1: Strategy & Pharmacology (5 items)
+    {
+        id: '4.1',
+        key: '4.1',
+        title: 'Nonclinical Development Strategy',
+        label: 'Nonclinical Development Strategy',
+        description: 'Integrated nonclinical testing roadmap spanning drug, biologic, and device safety/efficacy needs.',
+        group: 'Strategy & Pharmacology',
+        module: 'M4',
+        required: true
+    },
+    {
+        id: '4.2',
+        key: '4.2',
+        title: 'Mechanism of Action Studies',
+        label: 'Mechanism of Action Studies',
+        description: 'Experimental verification of constituent biological, pharmacological, and mechanical mechanisms.',
+        group: 'Strategy & Pharmacology',
+        module: 'M4',
+        required: true
+    },
+    {
+        id: '4.3',
+        key: '4.3',
+        title: 'Pharmacology Studies',
+        label: 'Pharmacology Studies',
+        description: 'Primary pharmacodynamics, secondary pharmacology, and safety pharmacology studies.',
+        group: 'Strategy & Pharmacology',
+        module: 'M4',
+        required: true
+    },
+    {
+        id: '4.4',
+        key: '4.4',
+        title: 'Pharmacokinetic Studies',
+        label: 'Pharmacokinetic Studies',
+        description: 'ADME profiles, constituent release kinetics, and exposure characterization.',
+        group: 'Strategy & Pharmacology',
+        module: 'M4',
+        required: true
+    },
+    {
+        id: '4.5',
+        key: '4.5',
+        title: 'Biodistribution Studies',
+        label: 'Biodistribution Studies',
+        description: 'Local tissue persistence, systemic distribution, and clearance kinetics across delivery sites.',
+        group: 'Strategy & Pharmacology',
+        module: 'M4',
+        required: true
+    },
+
+    // Group 2: Toxicology (5 items)
+    {
+        id: '4.6',
+        key: '4.6',
+        title: 'Toxicokinetic Studies',
+        label: 'Toxicokinetic Studies',
+        description: 'Systemic and local exposure-toxicity profiling from nonclinical safety studies.',
+        group: 'Toxicology',
+        module: 'M4',
+        required: true
+    },
+    {
+        id: '4.7',
+        key: '4.7',
+        title: 'General Toxicology',
+        label: 'General Toxicology',
+        description: 'Single-dose and repeat-dose toxicity studies determining NOAEL and target organ effects.',
+        group: 'Toxicology',
+        module: 'M4',
+        required: true
+    },
+    {
+        id: '4.8',
+        key: '4.8',
+        title: 'Local Tolerance',
+        label: 'Local Tolerance',
+        description: 'Injection/implantation site irritation, sensitization, and tissue compatibility assessments.',
+        group: 'Toxicology',
+        module: 'M4',
+        required: true
+    },
+    {
+        id: '4.9',
+        key: '4.9',
+        title: 'Immunotoxicity/Immunogenicity',
+        label: 'Immunotoxicity/Immunogenicity',
+        description: 'Anti-drug antibodies, cytokine release, immune activation, or suppression evaluations.',
+        group: 'Toxicology',
+        module: 'M4',
+        required: true
+    },
+    {
+        id: '4.10',
+        key: '4.10',
+        title: 'Genotoxicity',
+        label: 'Genotoxicity',
+        description: 'In vitro and in vivo mutagenicity, clastogenicity, and DNA-damage evaluations.',
+        group: 'Toxicology',
+        module: 'M4',
+        required: true
+    },
+
+    // Group 3: Specialised Toxicity & Device (5 items)
+    {
+        id: '4.11',
+        key: '4.11',
+        title: 'Reproductive/Developmental Toxicity',
+        label: 'Reproductive/Developmental Toxicity',
+        description: 'Fertility, embryo-fetal, and pre-/post-natal developmental toxicity evaluations.',
+        group: 'Specialised Toxicity & Device',
+        module: 'M4',
+        required: true
+    },
+    {
+        id: '4.12',
+        key: '4.12',
+        title: 'Carcinogenicity',
+        label: 'Carcinogenicity',
+        description: 'Long-term tumorigenicity assessment or scientific weight-of-evidence justification.',
+        group: 'Specialised Toxicity & Device',
+        module: 'M4',
+        required: true
+    },
+    {
+        id: '4.13',
+        key: '4.13',
+        title: 'Device Biocompatibility',
+        label: 'Device Biocompatibility',
+        description: 'ISO 10993 biological evaluation covering cytotoxicity, sensitization, hemocompatibility, and pyrogenicity.',
+        group: 'Specialised Toxicity & Device',
+        module: 'M4',
+        required: true
+    },
+    {
+        id: '4.14',
+        key: '4.14',
+        title: 'Implantation Studies',
+        label: 'Implantation Studies',
+        description: 'Histopathology and local biological response over short- and long-term implantation durations.',
+        group: 'Specialised Toxicity & Device',
+        module: 'M4',
+        required: true
+    },
+    {
+        id: '4.15',
+        key: '4.15',
+        title: 'Device Performance Studies',
+        label: 'Device Performance Studies',
+        description: 'Bench, preclinical simulated-use, delivery accuracy, and mechanical durability performance reports.',
+        group: 'Specialised Toxicity & Device',
+        module: 'M4',
+        required: true
+    },
+
+    // Group 4: Degradation, Interaction & Translation (5 items)
+    {
+        id: '4.16',
+        key: '4.16',
+        title: 'Degradation Studies',
+        label: 'Degradation Studies',
+        description: 'Chemical/enzymatic polymer, carrier, or constituent degradation profile and kinetics.',
+        group: 'Degradation, Interaction & Translation',
+        module: 'M4',
+        required: true
+    },
+    {
+        id: '4.17',
+        key: '4.17',
+        title: 'Degradation-Product Toxicology',
+        label: 'Degradation-Product Toxicology',
+        description: 'Safety qualification and biological risk assessment of leachables, extractables, and degradants.',
+        group: 'Degradation, Interaction & Translation',
+        module: 'M4',
+        required: true
+    },
+    {
+        id: '4.18',
+        key: '4.18',
+        title: 'Interaction Toxicology',
+        label: 'Interaction Toxicology',
+        description: 'Combined constituent toxicological synergy, carrier-drug alteration, and device-mediated safety checks.',
+        group: 'Degradation, Interaction & Translation',
+        module: 'M4',
+        required: true
+    },
+    {
+        id: '4.19',
+        key: '4.19',
+        title: 'Integrated Nonclinical Risk Assessment',
+        label: 'Integrated Nonclinical Risk Assessment',
+        description: 'Cross-disciplinary nonclinical hazard identification, safety margins, and Risk Register integration.',
+        group: 'Degradation, Interaction & Translation',
+        module: 'M4',
+        required: true
+    },
+    {
+        id: '4.20',
+        key: '4.20',
+        title: 'Nonclinical–Clinical Translation',
+        label: 'Nonclinical–Clinical Translation',
+        description: 'First-in-human dose selection, MABEL/NOAEL bridging margins, and clinical monitoring rationale.',
+        group: 'Degradation, Interaction & Translation',
+        module: 'M4',
+        required: true
+    }
+]);
+
+export const LEGACY_M4_CHECKLIST_MAP = Object.freeze({
+    'M4-1': '4.3',
+    'M4-2': '4.7',
+    'M4-3': '4.13'
+});
+
 export const LEGACY_CHECKLIST_MAPS = Object.freeze({
     M0: LEGACY_M0_CHECKLIST_MAP,
     M1: LEGACY_M1_CHECKLIST_MAP,
-    M2: LEGACY_M2_CHECKLIST_MAP
+    M2: LEGACY_M2_CHECKLIST_MAP,
+    M4: LEGACY_M4_CHECKLIST_MAP
 });
 
 export const MODULE_INFO = Object.freeze({
@@ -895,13 +1116,9 @@ export const MODULE_INFO = Object.freeze({
     },
     M4: {
         code: 'M4',
-        title: 'Nonclinical Evidence',
-        summary: 'Pharmacology, toxicology, biocompatibility and performance.',
-        checklist: [
-            { key: 'M4-1', label: 'Pharmacology & Mechanism Verification Report', required: true },
-            { key: 'M4-2', label: 'Toxicology & Local Tolerance Evaluation', required: true },
-            { key: 'M4-3', label: 'Biocompatibility & Bench Device Performance', required: true }
-        ]
+        title: 'Integrated Nonclinical Documentation',
+        summary: 'Pharmacology, pharmacokinetics, toxicology, device biocompatibility and performance, and nonclinical-to-clinical translation.',
+        checklist: M4_CHECKLIST
     },
     M5: {
         code: 'M5',
