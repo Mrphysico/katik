@@ -28,6 +28,16 @@ describe('Stage 4A — Supabase Auth Validation, Errors, Roles & Modal Rendering
                 VITE_SUPABASE_ANON_KEY: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9_sample_anon_key'
             }).configured
         ).toBe(true);
+        expect(
+            checkSupabaseEnv({
+                VITE_SUPABASE_URL: ' "https://abcdefg.supabase.co" ',
+                VITE_SUPABASE_ANON_KEY: " 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9_sample_anon_key' "
+            })
+        ).toEqual({
+            url: 'https://abcdefg.supabase.co',
+            key: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9_sample_anon_key',
+            configured: true
+        });
     });
 
     it('validates email, min 8 char password, matching confirm password, and full name', () => {
@@ -116,6 +126,12 @@ describe('Stage 4A — Supabase Auth Validation, Errors, Roles & Modal Rendering
         expect(shouldShowOfflineMode({ configured: true, isDev: true, isProd: false })).toBe(true);
         expect(shouldShowOfflineMode({ configured: false, isDev: false, isProd: true })).toBe(false);
         expect(shouldShowOfflineMode({ configured: true, isDev: false, isProd: true })).toBe(false);
+
+        loadAuthModalDom();
+        applyAuthModalConfigState({ configured: false, isDev: false, isProd: true });
+        expect(document.getElementById('authConfigNotice').textContent).toContain('hosting Environment settings');
+        expect(document.getElementById('authConfigNotice').textContent).not.toContain('.env.local');
+        expect(document.getElementById('authDisabledHint-signin').textContent).toContain('hosting Environment variables');
     });
 
     it('enforces Administrator-only weight/role changes and Read-only restrictions', () => {

@@ -149,15 +149,18 @@ export function applyAuthModalConfigState({
             notice.textContent = '';
             notice.classList.add('hidden');
         } else {
-            notice.textContent =
-                'Developer hint: add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to .env.local and restart npm run dev.';
+            notice.textContent = isProd
+                ? 'Deployment configuration required: set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in your hosting Environment settings, then rebuild and redeploy.'
+                : 'Developer hint: add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to .env.local and restart npm run dev.';
             notice.classList.remove('hidden');
         }
     }
 
     const disabledReason = configured
         ? ''
-        : 'Disabled until Supabase keys are configured in .env.local.';
+        : isProd
+          ? 'Disabled until VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY are set in hosting Environment variables and redeployed.'
+          : 'Disabled until Supabase keys are configured in .env.local.';
 
     ['loginSubmitBtn', 'registerSubmitBtn', 'resetSubmitBtn'].forEach((btnId) => {
         const btn = $(btnId);

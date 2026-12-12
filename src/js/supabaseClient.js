@@ -7,9 +7,24 @@
 
 import { createClient } from '@supabase/supabase-js';
 
-export function checkSupabaseEnv(env = import.meta.env) {
-    const url = typeof env?.VITE_SUPABASE_URL === 'string' ? env.VITE_SUPABASE_URL.trim() : '';
-    const key = typeof env?.VITE_SUPABASE_ANON_KEY === 'string' ? env.VITE_SUPABASE_ANON_KEY.trim() : '';
+function stripSurroundingQuotes(value) {
+    if (typeof value !== 'string') return '';
+    const trimmed = value.trim();
+    if (
+        trimmed.length >= 2 &&
+        ((trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+            (trimmed.startsWith("'") && trimmed.endsWith("'")))
+    ) {
+        return trimmed.slice(1, -1).trim();
+    }
+    return trimmed;
+}
+
+export function checkSupabaseEnv(env) {
+    const rawUrl = env !== undefined ? env?.VITE_SUPABASE_URL : import.meta.env.VITE_SUPABASE_URL;
+    const rawKey = env !== undefined ? env?.VITE_SUPABASE_ANON_KEY : import.meta.env.VITE_SUPABASE_ANON_KEY;
+    const url = stripSurroundingQuotes(rawUrl);
+    const key = stripSurroundingQuotes(rawKey);
     const isValidUrl = /^https?:\/\/.+/.test(url) && !url.includes('your-project-id');
     const isValidKey = key.length > 10 && !key.includes('your-supabase-anon');
     return {
