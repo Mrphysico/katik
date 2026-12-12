@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 56" width="220" height="56" role="img" aria-label="PADE PA-ITD Digital Regulatory Twin Logo">
+  <defs>
+    <linearGradient id="padeLogoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5b8cff" />
+      <stop offset="55%" stop-color="#36d6ff" />
+      <stop offset="100%" stop-color="#9a6cff" />
+    </linearGradient>
+    <linearGradient id="padeLogoBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1830" />
+      <stop offset="100%" stop-color="#142947" />
+    </linearGradient>
+  </defs>
+  <rect x="2" y="4" width="48" height="48" rx="14" fill="url(#padeLogoBg)" stroke="url(#padeLogoGrad)" stroke-width="2" />
+  <path d="M16 41V15h11c5.8 0 9.6 3.4 9.6 8.6 0 5.2-3.8 8.7-9.6 8.7h-5.6V41H16z" fill="none" stroke="url(#padeLogoGrad)" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+  <circle cx="16" cy="15" r="2.6" fill="#36d6ff" />
+  <circle cx="35.5" cy="23.6" r="2.6" fill="#9a6cff" />
+  <circle cx="16" cy="41" r="2.6" fill="#5b8cff" />
+  <text x="62" y="29" fill="#f4f7fb" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="22" font-weight="900" letter-spacing="2.2">PADE</text>
+  <text x="63" y="44" fill="#9eacc0" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="9.5" font-weight="700" letter-spacing="1.4">PA-ITD PLATFORM v1.0.0</text>
+</svg>

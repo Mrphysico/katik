@@ -1,0 +1,5414 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PA-ITD | Digital Regulatory Twin</title>
+
+<style>
+*{
+    box-sizing:border-box;
+    margin:0;
+    padding:0;
+}
+
+:root{
+    --bg:#07111f;
+    --bg2:#0b1830;
+    --card:#101f35;
+    --card2:#132642;
+    --line:rgba(255,255,255,.10);
+    --text:#f4f7fb;
+    --muted:#9eacc0;
+    --blue:#5b8cff;
+    --cyan:#36d6ff;
+    --purple:#9a6cff;
+    --green:#35d39a;
+    --yellow:#ffc857;
+    --red:#ff6577;
+    --shadow:0 25px 80px rgba(0,0,0,.35);
+}
+
+html{
+    scroll-behavior:smooth;
+}
+
+body{
+    font-family:Inter,Segoe UI,Arial,sans-serif;
+    background:
+        radial-gradient(circle at 15% 10%,rgba(91,140,255,.16),transparent 30%),
+        radial-gradient(circle at 85% 20%,rgba(154,108,255,.12),transparent 28%),
+        linear-gradient(135deg,#050c17,#09182c 55%,#07111f);
+    color:var(--text);
+    min-height:100vh;
+}
+
+button,
+input,
+select,
+textarea{
+    font:inherit;
+}
+
+button{
+    cursor:pointer;
+}
+
+.hidden{
+    display:none!important;
+}
+
+/* =========================================================
+   WELCOME
+========================================================= */
+
+#welcomePage{
+    min-height:100vh;
+    position:relative;
+    overflow:hidden;
+}
+
+.grid-bg{
+    position:absolute;
+    inset:0;
+    opacity:.20;
+    background-image:
+        linear-gradient(rgba(255,255,255,.035) 1px,transparent 1px),
+        linear-gradient(90deg,rgba(255,255,255,.035) 1px,transparent 1px);
+    background-size:45px 45px;
+    pointer-events:none;
+}
+
+.navbar{
+    position:relative;
+    z-index:2;
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    padding:24px 6vw;
+}
+
+.logo{
+    display:flex;
+    align-items:center;
+    gap:12px;
+    font-weight:900;
+    letter-spacing:.08em;
+    font-size:22px;
+}
+
+.logo-mark{
+    width:42px;
+    height:42px;
+    border-radius:13px;
+    display:grid;
+    place-items:center;
+    background:linear-gradient(135deg,var(--blue),var(--purple));
+    box-shadow:0 10px 30px rgba(91,140,255,.35);
+}
+
+.nav-badge{
+    border:1px solid var(--line);
+    background:rgba(255,255,255,.05);
+    padding:8px 13px;
+    border-radius:30px;
+    color:#cbd6e6;
+    font-size:12px;
+}
+
+.hero{
+    position:relative;
+    z-index:1;
+    max-width:1250px;
+    margin:0 auto;
+    padding:70px 30px 100px;
+    display:grid;
+    grid-template-columns:1.15fr .85fr;
+    gap:70px;
+    align-items:center;
+}
+
+.eyebrow{
+    color:#8fb4ff;
+    text-transform:uppercase;
+    font-size:12px;
+    font-weight:800;
+    letter-spacing:.18em;
+    margin-bottom:18px;
+}
+
+.hero h1{
+    font-size:clamp(48px,7vw,92px);
+    line-height:.95;
+    letter-spacing:-.055em;
+    margin-bottom:25px;
+}
+
+.gradient-text{
+    background:linear-gradient(90deg,#fff,#7cbcff,#b68cff);
+    -webkit-background-clip:text;
+    background-clip:text;
+    color:transparent;
+}
+
+.hero p{
+    color:#b4c0d1;
+    font-size:18px;
+    line-height:1.75;
+    max-width:720px;
+}
+
+.hero-actions{
+    display:flex;
+    gap:14px;
+    margin-top:32px;
+    flex-wrap:wrap;
+}
+
+.primary-btn,
+.secondary-btn{
+    border:none;
+    border-radius:14px;
+    padding:14px 20px;
+    font-weight:800;
+    transition:.2s;
+}
+
+.primary-btn{
+    background:linear-gradient(135deg,var(--blue),var(--purple));
+    color:white;
+    box-shadow:0 12px 35px rgba(91,140,255,.25);
+}
+
+.secondary-btn{
+    background:rgba(255,255,255,.06);
+    border:1px solid var(--line);
+    color:white;
+}
+
+.primary-btn:hover,
+.secondary-btn:hover{
+    transform:translateY(-2px);
+}
+
+.twin-orb{
+    width:390px;
+    height:390px;
+    max-width:100%;
+    margin:auto;
+    border-radius:50%;
+    position:relative;
+    background:
+        radial-gradient(circle at 50% 50%,rgba(91,140,255,.25),transparent 32%),
+        conic-gradient(from 0deg,rgba(91,140,255,.9),rgba(154,108,255,.2),rgba(54,214,255,.8),rgba(91,140,255,.9));
+    filter:drop-shadow(0 0 60px rgba(91,140,255,.25));
+    animation:rotateOrb 18s linear infinite;
+}
+
+.twin-orb:before{
+    content:"";
+    position:absolute;
+    inset:35px;
+    border-radius:50%;
+    background:#081427;
+    border:1px solid rgba(255,255,255,.1);
+}
+
+.twin-orb:after{
+    content:"PA-ITD";
+    position:absolute;
+    inset:0;
+    display:grid;
+    place-items:center;
+    font-weight:900;
+    font-size:34px;
+    letter-spacing:.12em;
+}
+
+@keyframes rotateOrb{
+    to{transform:rotate(360deg)}
+}
+
+.feature-strip{
+    max-width:1250px;
+    margin:-20px auto 70px;
+    padding:0 30px;
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:15px;
+}
+
+.feature-card{
+    background:rgba(255,255,255,.045);
+    border:1px solid var(--line);
+    border-radius:18px;
+    padding:20px;
+}
+
+.feature-card strong{
+    display:block;
+    margin-bottom:7px;
+}
+
+.feature-card span{
+    color:var(--muted);
+    font-size:13px;
+    line-height:1.5;
+}
+
+/* =========================================================
+   MODALS
+========================================================= */
+
+.modal-overlay{
+    position:fixed;
+    inset:0;
+    background:rgba(0,0,0,.75);
+    backdrop-filter:blur(14px);
+    z-index:1000;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding:20px;
+}
+
+.modal{
+    width:min(560px,100%);
+    max-height:90vh;
+    overflow:auto;
+    background:#0d1b30;
+    border:1px solid var(--line);
+    border-radius:25px;
+    box-shadow:var(--shadow);
+    padding:30px;
+}
+
+.modal.large{
+    width:min(1100px,100%);
+}
+
+.modal h2{
+    margin-bottom:8px;
+}
+
+.modal-subtitle{
+    color:var(--muted);
+    line-height:1.6;
+    margin-bottom:24px;
+}
+
+.close-btn{
+    float:right;
+    border:none;
+    background:rgba(255,255,255,.07);
+    color:white;
+    width:34px;
+    height:34px;
+    border-radius:10px;
+}
+
+.field{
+    margin-bottom:16px;
+}
+
+.field label{
+    display:block;
+    margin-bottom:7px;
+    font-size:13px;
+    color:#bdc9d9;
+    font-weight:700;
+}
+
+.field input,
+.field select,
+.field textarea{
+    width:100%;
+    background:#091628;
+    border:1px solid var(--line);
+    border-radius:11px;
+    padding:12px 13px;
+    color:white;
+    outline:none;
+}
+
+.field textarea{
+    min-height:90px;
+    resize:vertical;
+}
+
+.emailVerification-code{
+    text-align:center;
+    padding:20px;
+    border-radius:18px;
+    background:linear-gradient(135deg,rgba(91,140,255,.12),rgba(154,108,255,.12));
+    border:1px solid rgba(91,140,255,.25);
+    margin:18px 0;
+}
+
+.emailVerification-code small{
+    display:block;
+    color:var(--muted);
+    margin-bottom:7px;
+}
+
+.emailVerification-code strong{
+    font-size:38px;
+    letter-spacing:.2em;
+    color:#fff;
+}
+
+.emailVerification-inputs{
+    display:flex;
+    gap:8px;
+    justify-content:center;
+    margin-bottom:20px;
+}
+
+.emailVerification-inputs input{
+    width:48px;
+    height:55px;
+    text-align:center;
+    font-size:24px;
+    font-weight:800;
+    color:white;
+    background:#091628;
+    border:1px solid var(--line);
+    border-radius:11px;
+}
+
+/* =========================================================
+   ARCHITECTURE
+========================================================= */
+
+.architecture{
+    display:grid;
+    gap:18px;
+}
+
+.arch-row{
+    display:grid;
+    grid-template-columns:repeat(5,1fr);
+    gap:10px;
+}
+
+.arch-node{
+    padding:18px 12px;
+    text-align:center;
+    border:1px solid var(--line);
+    border-radius:14px;
+    background:rgba(255,255,255,.035);
+}
+
+.arch-node strong{
+    display:block;
+    margin-bottom:5px;
+}
+
+.arch-node span{
+    color:var(--muted);
+    font-size:11px;
+}
+
+.flow-arrow{
+    text-align:center;
+    color:#79a8ff;
+    font-size:24px;
+}
+
+.steps{
+    display:grid;
+    gap:10px;
+    margin-top:15px;
+}
+
+.step{
+    display:flex;
+    gap:15px;
+    padding:14px;
+    background:rgba(255,255,255,.035);
+    border:1px solid var(--line);
+    border-radius:13px;
+}
+
+.step-num{
+    width:30px;
+    height:30px;
+    min-width:30px;
+    border-radius:50%;
+    display:grid;
+    place-items:center;
+    background:linear-gradient(135deg,var(--blue),var(--purple));
+    font-weight:900;
+}
+
+.module-overview{
+    display:grid;
+    grid-template-columns:repeat(2,1fr);
+    gap:10px;
+}
+
+.module-card{
+    padding:15px;
+    border:1px solid var(--line);
+    background:rgba(255,255,255,.03);
+    border-radius:13px;
+}
+
+.module-card strong{
+    color:#8fb4ff;
+}
+
+/* =========================================================
+   APP
+========================================================= */
+
+#app{
+    min-height:100vh;
+    display:none;
+}
+
+.app-shell{
+    display:grid;
+    grid-template-columns:245px 1fr;
+    min-height:100vh;
+}
+
+.sidebar{
+    position:sticky;
+    top:0;
+    height:100vh;
+    padding:22px 14px;
+    background:rgba(5,13,25,.88);
+    border-right:1px solid var(--line);
+}
+
+.side-logo{
+    padding:10px 12px 22px;
+    display:flex;
+    gap:10px;
+    align-items:center;
+    font-weight:900;
+}
+
+.side-menu{
+    display:grid;
+    gap:5px;
+}
+
+.side-menu button{
+    width:100%;
+    text-align:left;
+    padding:12px 13px;
+    color:#aebbd0;
+    background:transparent;
+    border:none;
+    border-radius:10px;
+    font-weight:700;
+}
+
+.side-menu button:hover,
+.side-menu button.active{
+    background:rgba(91,140,255,.12);
+    color:white;
+}
+
+.main{
+    padding:25px;
+    max-width:1600px;
+    width:100%;
+    margin:auto;
+}
+
+.topbar{
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    margin-bottom:25px;
+}
+
+.page-title h2{
+    font-size:28px;
+}
+
+.page-title p{
+    color:var(--muted);
+    font-size:13px;
+    margin-top:4px;
+}
+
+.status{
+    padding:9px 13px;
+    border:1px solid rgba(53,211,154,.25);
+    background:rgba(53,211,154,.08);
+    color:#7ce7bd;
+    border-radius:20px;
+    font-size:12px;
+    font-weight:800;
+}
+
+.page{
+    display:none;
+}
+
+.page.active{
+    display:block;
+}
+
+.card{
+    background:linear-gradient(145deg,rgba(18,32,54,.96),rgba(10,24,42,.96));
+    border:1px solid var(--line);
+    border-radius:18px;
+    padding:20px;
+    margin-bottom:18px;
+    box-shadow:0 15px 45px rgba(0,0,0,.12);
+}
+
+.card h3{
+    margin-bottom:7px;
+}
+
+.card-sub{
+    color:var(--muted);
+    font-size:12px;
+    margin-bottom:18px;
+}
+
+.grid{
+    display:grid;
+    gap:15px;
+}
+
+.grid-2{
+    grid-template-columns:repeat(2,1fr);
+}
+
+.grid-3{
+    grid-template-columns:repeat(3,1fr);
+}
+
+.grid-4{
+    grid-template-columns:repeat(4,1fr);
+}
+
+.metric{
+    padding:19px;
+    background:rgba(255,255,255,.035);
+    border:1px solid var(--line);
+    border-radius:16px;
+}
+
+.metric .label{
+    color:var(--muted);
+    font-size:12px;
+    margin-bottom:9px;
+}
+
+.metric .value{
+    font-size:29px;
+    font-weight:900;
+}
+
+.metric .hint{
+    color:#91a1b7;
+    font-size:11px;
+    margin-top:7px;
+}
+
+.progress{
+    height:8px;
+    background:#071120;
+    border-radius:10px;
+    overflow:hidden;
+    margin-top:10px;
+}
+
+.progress span{
+    display:block;
+    height:100%;
+    width:0%;
+    background:linear-gradient(90deg,var(--blue),var(--purple));
+    transition:.3s;
+}
+
+.section-actions{
+    display:flex;
+    justify-content:flex-end;
+    gap:10px;
+    margin-top:20px;
+}
+
+.btn{
+    padding:11px 16px;
+    border-radius:11px;
+    border:1px solid var(--line);
+    color:white;
+    background:rgba(255,255,255,.05);
+    font-weight:800;
+}
+
+.btn.primary{
+    background:linear-gradient(135deg,var(--blue),var(--purple));
+    border:none;
+}
+
+.btn.green{
+    background:rgba(53,211,154,.12);
+    border-color:rgba(53,211,154,.25);
+    color:#7ce7bd;
+}
+
+/* =========================================================
+   CONSTITUENTS
+========================================================= */
+
+.constituent-card{
+    border:1px solid rgba(91,140,255,.18);
+    background:rgba(91,140,255,.035);
+    border-radius:18px;
+    padding:20px;
+}
+
+.constituent-head{
+    display:flex;
+    align-items:center;
+    gap:10px;
+    margin-bottom:15px;
+}
+
+.constituent-badge{
+    width:35px;
+    height:35px;
+    border-radius:10px;
+    display:grid;
+    place-items:center;
+    background:linear-gradient(135deg,var(--blue),var(--purple));
+    font-weight:900;
+}
+
+/* =========================================================
+   MATRIX
+========================================================= */
+
+.table-wrap{
+    overflow:auto;
+}
+
+table{
+    width:100%;
+    border-collapse:collapse;
+    min-width:850px;
+}
+
+th,
+td{
+    padding:12px 10px;
+    border-bottom:1px solid var(--line);
+    text-align:left;
+    vertical-align:top;
+    font-size:12px;
+}
+
+th{
+    color:#9fc0ff;
+    background:rgba(255,255,255,.025);
+    font-size:11px;
+    text-transform:uppercase;
+    letter-spacing:.04em;
+}
+
+td{
+    color:#c4cfdf;
+    line-height:1.5;
+}
+
+.criterion{
+    font-weight:900;
+    color:white;
+}
+
+.weight{
+    color:#8fb4ff;
+    font-weight:900;
+}
+
+.risk-note{
+    color:#ffca6a;
+}
+
+/* =========================================================
+   ASSESSMENT
+========================================================= */
+
+.score-row{
+    display:grid;
+    grid-template-columns:80px 1fr 80px;
+    align-items:center;
+    gap:15px;
+    margin-bottom:17px;
+}
+
+.score-row label{
+    font-weight:900;
+}
+
+.score-range{
+    width:100%;
+    accent-color:#729dff;
+}
+
+.score-value{
+    height:40px;
+    border:1px solid var(--line);
+    border-radius:10px;
+    background:#091628;
+    display:grid;
+    place-items:center;
+    font-weight:900;
+    font-size:18px;
+}
+
+.evidence-input{
+    width:100%;
+    background:#091628;
+    border:1px solid var(--line);
+    color:white;
+    padding:10px;
+    border-radius:9px;
+    margin-top:8px;
+}
+
+/* =========================================================
+   MODULES
+========================================================= */
+
+.module-upload{
+    display:grid;
+    grid-template-columns:70px 1fr 220px;
+    align-items:center;
+    gap:15px;
+    padding:15px;
+    margin-bottom:9px;
+    border:1px solid var(--line);
+    border-radius:13px;
+    background:rgba(255,255,255,.025);
+}
+
+.module-code{
+    font-weight:900;
+    color:#8fb4ff;
+}
+
+.file-status{
+    font-size:12px;
+    color:var(--muted);
+}
+
+.file-status.ready{
+    color:#70e7b9;
+}
+
+input[type=file]{
+    color:#aebbd0;
+}
+
+/* =========================================================
+   TWIN
+========================================================= */
+
+.twin-dashboard{
+    position:relative;
+}
+
+.twin-status{
+    padding:20px;
+    border-radius:18px;
+    background:
+        radial-gradient(circle at 80% 20%,rgba(91,140,255,.22),transparent 35%),
+        rgba(255,255,255,.03);
+    border:1px solid var(--line);
+    margin-bottom:18px;
+}
+
+.twin-status h3{
+    font-size:24px;
+}
+
+.engine{
+    display:grid;
+    grid-template-columns:repeat(6,1fr);
+    gap:8px;
+    margin-top:18px;
+}
+
+.engine-node{
+    padding:14px 8px;
+    border:1px solid var(--line);
+    border-radius:12px;
+    text-align:center;
+    background:rgba(255,255,255,.03);
+    font-size:11px;
+}
+
+.engine-node.active{
+    border-color:rgba(91,140,255,.6);
+    box-shadow:0 0 20px rgba(91,140,255,.12);
+}
+
+.sim-results{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:12px;
+}
+
+.result-bar{
+    margin-top:12px;
+}
+
+.result-bar .bar{
+    height:9px;
+    background:#071120;
+    border-radius:10px;
+    overflow:hidden;
+}
+
+.result-bar .bar span{
+    display:block;
+    height:100%;
+    width:0;
+    background:linear-gradient(90deg,var(--cyan),var(--blue));
+}
+
+/* =========================================================
+   FORMULA
+========================================================= */
+
+.formula{
+    padding:15px;
+    border-radius:13px;
+    background:#071324;
+    border:1px solid rgba(91,140,255,.16);
+    margin-bottom:10px;
+}
+
+.formula code{
+    display:block;
+    color:#9fc0ff;
+    white-space:normal;
+    line-height:1.7;
+    font-family:Consolas,monospace;
+}
+
+.formula small{
+    color:var(--muted);
+    display:block;
+    margin-top:6px;
+}
+
+/* =========================================================
+   RECOMMENDATION
+========================================================= */
+
+.alert{
+    padding:14px;
+    border-radius:12px;
+    margin-bottom:8px;
+    border:1px solid var(--line);
+    background:rgba(255,255,255,.03);
+}
+
+.alert.good{
+    border-color:rgba(53,211,154,.22);
+}
+
+.alert.warn{
+    border-color:rgba(255,200,87,.22);
+}
+
+.alert.danger{
+    border-color:rgba(255,101,119,.25);
+}
+
+/* =========================================================
+   REPORT PREVIEW
+========================================================= */
+
+.report-page{
+    background:white;
+    color:#172033;
+    width:210mm;
+    min-height:297mm;
+    padding:16mm;
+    margin:20px auto;
+    box-shadow:0 10px 50px rgba(0,0,0,.3);
+    page-break-after:always;
+}
+
+.report-page h1{
+    font-size:28px;
+    margin-bottom:10px;
+}
+
+.report-page h2{
+    font-size:20px;
+    margin:20px 0 10px;
+}
+
+.report-page p{
+    line-height:1.5;
+    font-size:11px;
+}
+
+.report-page table{
+    min-width:0;
+    color:#172033;
+    font-size:9px;
+}
+
+.report-page th,
+.report-page td{
+    color:#172033;
+    border:1px solid #d8dee8;
+    padding:6px;
+    font-size:9px;
+}
+
+.report-header{
+    border-bottom:3px solid #506dff;
+    padding-bottom:12px;
+    margin-bottom:20px;
+}
+
+.report-kpis{
+    display:grid;
+    grid-template-columns:repeat(4,1fr);
+    gap:8px;
+}
+
+.report-kpi{
+    border:1px solid #d8dee8;
+    padding:10px;
+}
+
+.report-kpi strong{
+    display:block;
+    font-size:18px;
+}
+
+.report-formula{
+    background:#f3f6fa;
+    border:1px solid #d8dee8;
+    padding:10px;
+    margin:8px 0;
+    font-family:Consolas,monospace;
+    font-size:9px;
+}
+
+/* =========================================================
+   THANK YOU
+========================================================= */
+
+#thankYouPage{
+    min-height:100vh;
+    display:none;
+    align-items:center;
+    justify-content:center;
+    text-align:center;
+    padding:30px;
+}
+
+.thank-card{
+    max-width:700px;
+    padding:55px;
+    border:1px solid var(--line);
+    border-radius:28px;
+    background:rgba(255,255,255,.045);
+    box-shadow:var(--shadow);
+}
+
+.check{
+    width:80px;
+    height:80px;
+    margin:0 auto 25px;
+    border-radius:50%;
+    display:grid;
+    place-items:center;
+    background:rgba(53,211,154,.12);
+    border:1px solid rgba(53,211,154,.3);
+    font-size:40px;
+}
+
+/* =========================================================
+   RESPONSIVE
+========================================================= */
+
+@media(max-width:1000px){
+    .hero{
+        grid-template-columns:1fr;
+    }
+
+    .feature-strip{
+        grid-template-columns:repeat(2,1fr);
+    }
+
+    .app-shell{
+        grid-template-columns:1fr;
+    }
+
+    .sidebar{
+        position:relative;
+        height:auto;
+    }
+
+    .side-menu{
+        display:flex;
+        overflow:auto;
+    }
+
+    .side-menu button{
+        white-space:nowrap;
+        width:auto;
+    }
+
+    .grid-4,
+    .grid-3,
+    .sim-results{
+        grid-template-columns:repeat(2,1fr);
+    }
+}
+
+@media(max-width:650px){
+    .hero{
+        padding-top:35px;
+    }
+
+    .feature-strip,
+    .grid-2,
+    .grid-3,
+    .grid-4,
+    .sim-results{
+        grid-template-columns:1fr;
+    }
+
+    .module-upload{
+        grid-template-columns:50px 1fr;
+    }
+
+    .module-upload input{
+        grid-column:1/-1;
+    }
+
+    .engine{
+        grid-template-columns:repeat(2,1fr);
+    }
+
+    .report-page{
+        width:100%;
+        min-height:auto;
+    }
+}
+
+/* =========================================================
+   PRINT
+========================================================= */
+
+@media print{
+
+    body{
+        background:white!important;
+        color:#172033!important;
+    }
+
+    body *{
+        visibility:hidden;
+    }
+
+    #reportPrintArea,
+    #reportPrintArea *{
+        visibility:visible;
+    }
+
+    #reportPrintArea{
+        position:absolute;
+        left:0;
+        top:0;
+        width:100%;
+    }
+
+    .report-page{
+        margin:0;
+        box-shadow:none;
+        width:210mm;
+        min-height:297mm;
+        page-break-after:always;
+    }
+
+    @page{
+        size:A4;
+        margin:0;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<!-- =========================================================
+     WELCOME PAGE
+========================================================= -->
+
+<section id="welcomePage">
+
+    <div class="grid-bg"></div>
+
+    <nav class="navbar">
+        <div class="logo">
+            <div class="logo-mark">P</div>
+            PA-ITD
+        </div>
+
+        <div class="nav-badge">
+            PMOA-INTEGRATED TECHNICAL DOCUMENTATION
+        </div>
+    </nav>
+
+    <div class="hero">
+
+        <div>
+            <div class="eyebrow">
+                Digital Regulatory Twin • Combination Product Intelligence
+            </div>
+
+            <h1>
+                <span class="gradient-text">PA-ITD</span><br>
+                Regulatory Intelligence
+            </h1>
+
+            <p>
+                A conceptual Digital Regulatory Twin platform integrating
+                PMOA assessment, evidence-aware technical documentation,
+                regulatory complexity analysis, adaptive assessment,
+                global pathway intelligence and lifecycle decision support
+                into one integrated regulatory environment.
+            </p>
+
+            <div class="hero-actions">
+                <button id="exploreBtn" class="primary-btn" type="button">
+                    Explore Architecture →
+                </button>
+
+                <button id="loginBtn" class="secondary-btn" type="button">
+                    Enter PA-ITD
+                </button>
+            </div>
+        </div>
+
+        <div class="twin-orb"></div>
+
+    </div>
+
+    <div class="feature-strip">
+
+        <div class="feature-card">
+            <strong>PMOA Engine</strong>
+            <span>
+                Separate C1–C5 evaluation for exactly two selected constituents.
+            </span>
+        </div>
+
+        <div class="feature-card">
+            <strong>Evidence Engine</strong>
+            <span>
+                M0–M6 documentation and PDF evidence tracking.
+            </span>
+        </div>
+
+        <div class="feature-card">
+            <strong>Regulatory Intelligence</strong>
+            <span>
+                RCI, PCI, adaptive assessment and pathway intelligence.
+            </span>
+        </div>
+
+        <div class="feature-card">
+            <strong>Digital Twin</strong>
+            <span>
+                Scenario simulation, risk signals and integrated regulatory view.
+            </span>
+        </div>
+
+    </div>
+
+</section>
+
+
+<!-- =========================================================
+     LOGIN MODAL
+========================================================= -->
+
+<div id="loginModal" class="modal-overlay hidden">
+
+    <div class="modal">
+
+        <button id="closeLogin" class="close-btn" type="button">×</button>
+
+        <h2>Enter PA-ITD</h2>
+
+        <p class="modal-subtitle">
+            Enter your workspace credentials. Email verification is completed automatically in this prototype.
+        </p>
+
+        <div class="field">
+            <label for="loginEmail">Email</label>
+            <input id="loginEmail" type="email" placeholder="researcher@example.com">
+        </div>
+
+        <div class="field">
+            <label for="loginPassword">Password</label>
+            <input id="loginPassword" type="password" placeholder="••••••••">
+        </div>
+
+        <button id="loginSubmitBtn" class="primary-btn" style="width:100%" type="button">
+            Enter PA-ITD →
+        </button>
+
+    </div>
+</div>
+
+
+<!-- =========================================================
+     email verification MODAL
+========================================================= -->
+
+<!-- =========================================================
+     EMAIL VERIFICATION SUCCESS MODAL
+========================================================= -->
+
+<div id="verificationSuccessModal" class="modal-overlay hidden">
+    <div class="modal" style="text-align:center">
+        <div class="check" style="margin:0 auto 18px">✓</div>
+        <h2>Email Verified Successfully</h2>
+        <p class="modal-subtitle" style="margin-bottom:20px">
+            Your email and password have been accepted for this PA-ITD browser prototype.
+            You can now continue to Product &amp; Constituents.
+        </p>
+        <button id="continueAfterVerification" class="primary-btn" style="width:100%" type="button">
+            Continue to PA-ITD →
+        </button>
+    </div>
+</div>
+
+<!-- =========================================================
+     ARCHITECTURE MODAL
+========================================================= -->
+
+<div id="architectureModal" class="modal-overlay hidden">
+
+    <div class="modal large">
+
+        <button id="closeArchitecture" class="close-btn" type="button">×</button>
+
+        <h2>PA-ITD Software Architecture</h2>
+
+        <p class="modal-subtitle">
+            PA-ITD is designed as an integrated regulatory decision-support
+            environment connecting product information, PMOA evidence,
+            technical documentation, regulatory intelligence and a
+            conceptual Digital Regulatory Twin.
+        </p>
+
+        <div class="architecture">
+
+            <div class="arch-row">
+                <div class="arch-node">
+                    <strong>Product</strong>
+                    <span>Identity & intended use</span>
+                </div>
+
+                <div class="arch-node">
+                    <strong>Constituents</strong>
+                    <span>Exactly two</span>
+                </div>
+
+                <div class="arch-node">
+                    <strong>C1–C5</strong>
+                    <span>PMOA assessment</span>
+                </div>
+
+                <div class="arch-node">
+                    <strong>M0–M6</strong>
+                    <span>Documentation</span>
+                </div>
+
+                <div class="arch-node">
+                    <strong>Evidence</strong>
+                    <span>PDF evidence layer</span>
+                </div>
+            </div>
+
+            <div class="flow-arrow">↓</div>
+
+            <div class="arch-row">
+                <div class="arch-node">
+                    <strong>PMOA Engine</strong>
+                    <span>Weighted scoring</span>
+                </div>
+
+                <div class="arch-node">
+                    <strong>Evidence Engine</strong>
+                    <span>Completeness</span>
+                </div>
+
+                <div class="arch-node">
+                    <strong>RCI / PCI</strong>
+                    <span>Regulatory indices</span>
+                </div>
+
+                <div class="arch-node">
+                    <strong>Adaptive Matrix</strong>
+                    <span>Risk-response logic</span>
+                </div>
+
+                <div class="arch-node">
+                    <strong>Digital Twin</strong>
+                    <span>Scenario simulation</span>
+                </div>
+            </div>
+
+            <div class="flow-arrow">↓</div>
+
+            <div class="arch-row">
+                <div class="arch-node">
+                    <strong>Global Pathways</strong>
+                    <span>Jurisdiction comparison</span>
+                </div>
+
+                <div class="arch-node">
+                    <strong>Lifecycle</strong>
+                    <span>Change intelligence</span>
+                </div>
+
+                <div class="arch-node">
+                    <strong>Risk Signals</strong>
+                    <span>Decision support</span>
+                </div>
+
+                <div class="arch-node">
+                    <strong>Integrated Dashboard</strong>
+                    <span>Combined results</span>
+                </div>
+
+                <div class="arch-node">
+                    <strong>PDF Report</strong>
+                    <span>5-page output</span>
+                </div>
+            </div>
+
+        </div>
+
+        <h3 style="margin-top:25px;margin-bottom:12px">
+            How to Proceed
+        </h3>
+
+        <div class="steps">
+
+            <div class="step">
+                <div class="step-num">1</div>
+                <div>
+                    <strong>Authenticate</strong>
+                    <p class="card-sub">Enter email and password; the prototype confirms email verification automatically.</p>
+                </div>
+            </div>
+
+            <div class="step">
+                <div class="step-num">2</div>
+                <div>
+                    <strong>Select exactly two constituents</strong>
+                    <p class="card-sub">Both constituents must be identified before the PMOA matrix becomes active.</p>
+                </div>
+            </div>
+
+            <div class="step">
+                <div class="step-num">3</div>
+                <div>
+                    <strong>Review C1–C5 Matrix</strong>
+                    <p class="card-sub">The complete criterion matrix appears before score entry.</p>
+                </div>
+            </div>
+
+            <div class="step">
+                <div class="step-num">4</div>
+                <div>
+                    <strong>Perform separate C1–C5 assessment</strong>
+                    <p class="card-sub">Each constituent is independently assessed from 0–5.</p>
+                </div>
+            </div>
+
+            <div class="step">
+                <div class="step-num">5</div>
+                <div>
+                    <strong>Upload M0–M6 PDFs</strong>
+                    <p class="card-sub">Documentation evidence is mapped to the PA-ITD module architecture.</p>
+                </div>
+            </div>
+
+            <div class="step">
+                <div class="step-num">6</div>
+                <div>
+                    <strong>Calculate assessment indices</strong>
+                    <p class="card-sub">PMOA, PMOA-CI, RCI, PCI and adaptive assessment are calculated dynamically.</p>
+                </div>
+            </div>
+
+            <div class="step">
+                <div class="step-num">7</div>
+                <div>
+                    <strong>Proceed to Digital Regulatory Twin</strong>
+                    <p class="card-sub">The complete twin workflow is executed after the user clicks Proceed.</p>
+                </div>
+            </div>
+
+            <div class="step">
+                <div class="step-num">8</div>
+                <div>
+                    <strong>Generate Integrated Dashboard and PDF</strong>
+                    <p class="card-sub">Both conventional PA-ITD assessment and Digital Twin results are combined.</p>
+                </div>
+            </div>
+
+        </div>
+
+        <h3 style="margin-top:25px;margin-bottom:12px">
+            PA-ITD Modules
+        </h3>
+
+        <div class="module-overview">
+
+            <div class="module-card">
+                <strong>M0 — Product Identification & PMOA</strong>
+                <p class="card-sub">Product identity, constituents, intended use and PMOA assessment.</p>
+            </div>
+
+            <div class="module-card">
+                <strong>M1 — Administrative & Regulatory Strategy</strong>
+                <p class="card-sub">Regulatory identity, pathway and submission strategy.</p>
+            </div>
+
+            <div class="module-card">
+                <strong>M2 — Benefit–Risk Summary</strong>
+                <p class="card-sub">Benefit, risk and justification evidence.</p>
+            </div>
+
+            <div class="module-card">
+                <strong>M3 — Integrated Quality / Manufacturing / Interaction</strong>
+                <p class="card-sub">CMC, device, biologic and constituent interaction documentation.</p>
+            </div>
+
+            <div class="module-card">
+                <strong>M4 — Nonclinical Evidence</strong>
+                <p class="card-sub">Pharmacology, toxicology and performance evidence.</p>
+            </div>
+
+            <div class="module-card">
+                <strong>M5 — Clinical Evidence</strong>
+                <p class="card-sub">Clinical performance, safety and therapeutic evidence.</p>
+            </div>
+
+            <div class="module-card">
+                <strong>M6 — Lifecycle Regulatory Intelligence</strong>
+                <p class="card-sub">Post-market, change management and regulatory intelligence.</p>
+            </div>
+
+        </div>
+
+        <div class="formula" style="margin-top:20px">
+            <code>Weighted PMOA Score = Σ(Ci Score × Ci Weight) / Σ(Ci Weights)</code>
+            <small>
+                Default weights: C1=0.30, C2=0.25, C3=0.15, C4=0.10, C5=0.20.
+            </small>
+        </div>
+
+        <div class="formula">
+            <code>RCI = 0.25E + 0.20J + 0.20C + 0.15S + 0.20M</code>
+            <small>
+                E=evidence completeness, J=justification completeness,
+                C=scoring consistency, S=source quality, M=module coverage.
+            </small>
+        </div>
+
+        <div class="formula">
+            <code>PCI = 0.20P + 0.20K + 0.20A + 0.20D + 0.20G</code>
+            <small>
+                P=product identity, K=constituent completeness, A=PMOA assessment,
+                D=documentation completeness, G=global/lifecycle readiness.
+            </small>
+        </div>
+
+    </div>
+</div>
+
+
+<!-- =========================================================
+     APPLICATION
+========================================================= -->
+
+<section id="app">
+
+    <div class="app-shell">
+
+        <aside class="sidebar">
+
+            <div class="side-logo">
+                <div class="logo-mark">P</div>
+                PA-ITD
+            </div>
+
+            <div class="side-menu">
+
+                <button data-page="setup" class="active" type="button">
+                    01 • Product & Constituents
+                </button>
+
+                <button data-page="matrix" type="button">
+                    02 • C1–C5 Matrix
+                </button>
+
+                <button data-page="assessment" type="button">
+                    03 • PMOA Assessment
+                </button>
+
+                <button data-page="modules" type="button">
+                    04 • M0–M6 Upload
+                </button>
+
+                <button data-page="dashboard" type="button">
+                    05 • Assessment Dashboard
+                </button>
+
+                <button data-page="twin" type="button">
+                    06 • Digital Twin
+                </button>
+
+                <button data-page="integrated" type="button">
+                    07 • Integrated Dashboard
+                </button>
+
+                <button data-page="report" type="button">
+                    08 • Report
+                </button>
+
+            </div>
+
+        </aside>
+
+        <main class="main">
+
+            <div class="topbar">
+
+                <div class="page-title">
+                    <h2 id="pageTitle">Product & Constituents</h2>
+                    <p id="pageSubtitle">Start by defining the product and selecting exactly two constituents.</p>
+                </div>
+
+                <div class="status">
+                    ● PA-ITD SESSION ACTIVE
+                </div>
+
+            </div>
+
+
+            <!-- =====================================================
+                 SETUP
+            ====================================================== -->
+
+            <section id="page-setup" class="page active">
+
+                <div class="card">
+
+                    <h3>Product Definition</h3>
+
+                    <p class="card-sub">
+                        Complete the product identity before selecting the two constituents.
+                    </p>
+
+                    <div class="grid grid-2">
+
+                        <div class="field">
+                            <label for="productName">Product Name</label>
+                            <input id="productName" type="text" placeholder="Enter combination product name">
+                        </div>
+
+                        <div class="field">
+                            <label for="productCategory">Product Category</label>
+                            <select id="productCategory">
+                                <option value="">Select category</option>
+                                <option>Drug–Device Combination</option>
+                                <option>Biologic–Device Combination</option>
+                                <option>Drug–Biologic Combination</option>
+                                <option>Drug–Device–Biologic Combination</option>
+                                <option>Other Combination Product</option>
+                            </select>
+                        </div>
+
+                        <div class="field">
+                            <label for="intendedUse">Intended Use</label>
+                            <textarea id="intendedUse" placeholder="Describe intended use"></textarea>
+                        </div>
+
+                        <div class="field">
+                            <label for="targetSite">Primary Site of Action</label>
+                            <input id="targetSite" type="text" placeholder="e.g. local tissue / systemic">
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <div class="card">
+
+                    <h3>Select Exactly Two Constituents</h3>
+
+                    <p class="card-sub">
+                        Two constituents are mandatory. PMOA assessment cannot proceed until both are selected.
+                    </p>
+
+                    <div class="grid grid-2">
+
+                        <div class="constituent-card">
+
+                            <div class="constituent-head">
+                                <div class="constituent-badge">A</div>
+                                <div>
+                                    <strong>Constituent A</strong>
+                                    <div class="card-sub" style="margin:0">
+                                        Primary constituent
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="field">
+                                <label for="constTypeA">Constituent Type</label>
+                                <select id="constTypeA">
+                                    <option value="">Select constituent</option>
+                                    <option value="Device">Device</option>
+                                    <option value="Biologic">Biologic</option>
+                                    <option value="Drug">Drug</option>
+                                    <option value="Combination Component">Combination Component</option>
+                                    <option value="Other">Other</option>
+                                </select>
+                            </div>
+
+                            <div class="field">
+                                <label for="constNameA">Constituent Name</label>
+                                <input id="constNameA" type="text" placeholder="Enter constituent name">
+                            </div>
+
+                        </div>
+
+
+                        <div class="constituent-card">
+
+                            <div class="constituent-head">
+                                <div class="constituent-badge">B</div>
+                                <div>
+                                    <strong>Constituent B</strong>
+                                    <div class="card-sub" style="margin:0">
+                                        Secondary constituent
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div class="field">
+                                <label for="constTypeB">Constituent Type</label>
+                                <select id="constTypeB">
+                                    <option value="">Select constituent</option>
+                                    <option value="Device">Device</option>
+                                    <option value="Biologic">Biologic</option>
+                                    <option value="Drug">Drug</option>
+                                    <option value="Combination Component">Combination Component</option>
+                                    <option value="Other">Other</option>
+                                </select>
+                            </div>
+
+                            <div class="field">
+                                <label for="constNameB">Constituent Name</label>
+                                <input id="constNameB" type="text" placeholder="Enter constituent name">
+                            </div>
+
+                        </div>
+
+                    </div>
+
+                    <div id="constituentStatus" class="alert warn">
+                        Please select both constituents.
+                    </div>
+
+                    <div class="section-actions">
+                        <button id="continueToMatrix" class="btn primary" type="button">
+                            Continue to C1–C5 Matrix →
+                        </button>
+                    </div>
+
+                </div>
+
+            </section>
+
+
+            <!-- =====================================================
+                 MATRIX
+            ====================================================== -->
+
+            <section id="page-matrix" class="page">
+
+                <div class="card">
+
+                    <h3>Complete C1–C5 PMOA Matrix</h3>
+
+                    <p class="card-sub">
+                        This matrix is displayed BEFORE numerical assessment.
+                        It defines the scoring logic used by the PA-ITD PMOA engine.
+                    </p>
+
+                    <div class="table-wrap">
+
+                        <table>
+
+                            <thead>
+                                <tr>
+                                    <th>Criterion</th>
+                                    <th>Weight</th>
+                                    <th>What It Evaluates</th>
+                                    <th>Score 1</th>
+                                    <th>Score 3</th>
+                                    <th>Score 5</th>
+                                    <th>Regulatory Interpretation</th>
+                                </tr>
+                            </thead>
+
+                            <tbody>
+
+                                <tr>
+                                    <td class="criterion">
+                                        C1<br>Mechanism-of-Action Strength
+                                    </td>
+                                    <td class="weight">30%</td>
+                                    <td>
+                                        Directness and strength of the constituent's
+                                        mechanism or mode of action in producing the
+                                        relevant therapeutic effect.
+                                    </td>
+                                    <td>Minimal / indirect</td>
+                                    <td>Meaningful</td>
+                                    <td>Direct / dominant</td>
+                                    <td>
+                                        Higher C1 indicates stronger mechanistic
+                                        contribution to PMOA.
+                                    </td>
+                                </tr>
+
+                                <tr>
+                                    <td class="criterion">
+                                        C2<br>Therapeutic Contribution
+                                    </td>
+                                    <td class="weight">25%</td>
+                                    <td>
+                                        Magnitude of the constituent's contribution
+                                        to the overall therapeutic outcome.
+                                    </td>
+                                    <td>Negligible</td>
+                                    <td>Material / shared</td>
+                                    <td>Dominant</td>
+                                    <td>
+                                        Higher C2 indicates greater therapeutic
+                                        contribution.
+                                    </td>
+                                </tr>
+
+                                <tr>
+                                    <td class="criterion">
+                                        C3<br>Duration of Therapeutic Action
+                                    </td>
+                                    <td class="weight">15%</td>
+                                    <td>
+                                        Temporal importance of the constituent's
+                                        therapeutic activity.
+                                    </td>
+                                    <td>Transient</td>
+                                    <td>Intermediate</td>
+                                    <td>Prolonged / decisive</td>
+                                    <td>
+                                        Higher C3 indicates sustained contribution.
+                                    </td>
+                                </tr>
+
+                                <tr>
+                                    <td class="criterion">
+                                        C4<br>Site of Action
+                                    </td>
+                                    <td class="weight">10%</td>
+                                    <td>
+                                        Relationship between the constituent and
+                                        the anatomical or physiological site of action.
+                                    </td>
+                                    <td>No meaningful specificity</td>
+                                    <td>Relevant site</td>
+                                    <td>Dominant / site-specific</td>
+                                    <td>
+                                        Higher C4 indicates stronger site-specific
+                                        therapeutic relevance.
+                                    </td>
+                                </tr>
+
+                                <tr>
+                                    <td class="criterion">
+                                        C5<br>Risk Contribution
+                                    </td>
+                                    <td class="weight">20%</td>
+                                    <td>
+                                        Clinically significant safety or risk
+                                        contribution associated with the constituent.
+                                    </td>
+                                    <td>Minimal</td>
+                                    <td>Moderate / material</td>
+                                    <td>Critical / high</td>
+                                    <td class="risk-note">
+                                        C5 is an integrated regulatory-risk dimension,
+                                        not a direct PMOA criterion.
+                                    </td>
+                                </tr>
+
+                            </tbody>
+
+                        </table>
+
+                    </div>
+
+                </div>
+
+
+                <div class="grid grid-3">
+
+                    <div class="formula">
+                        <code>C1 Weight = 0.30</code>
+                        <small>Mechanism-of-action strength</small>
+                    </div>
+
+                    <div class="formula">
+                        <code>C2 Weight = 0.25</code>
+                        <small>Therapeutic contribution</small>
+                    </div>
+
+                    <div class="formula">
+                        <code>C3 Weight = 0.15</code>
+                        <small>Duration of action</small>
+                    </div>
+
+                    <div class="formula">
+                        <code>C4 Weight = 0.10</code>
+                        <small>Site of action</small>
+                    </div>
+
+                    <div class="formula">
+                        <code>C5 Weight = 0.20</code>
+                        <small>Risk contribution</small>
+                    </div>
+
+                    <div class="formula">
+                        <code>Σ Weight = 1.00</code>
+                        <small>Total weighting = 100%</small>
+                    </div>
+
+                </div>
+
+                <div class="section-actions">
+                    <button id="matrixProceed" class="btn primary" type="button">
+                        Proceed to C1–C5 Assessment →
+                    </button>
+                </div>
+
+            </section>
+
+
+            <!-- =====================================================
+                 ASSESSMENT
+            ====================================================== -->
+
+            <section id="page-assessment" class="page">
+
+                <div class="card">
+
+                    <h3>Separate C1–C5 Assessment</h3>
+
+                    <p class="card-sub">
+                        Initial values are 0. Adjust each criterion separately for
+                        Constituent A and Constituent B. Results update immediately.
+                    </p>
+
+                </div>
+
+                <div class="grid grid-2">
+
+                    <div class="card">
+
+                        <div class="constituent-head">
+                            <div class="constituent-badge">A</div>
+                            <div>
+                                <strong id="assessmentNameA">Constituent A</strong>
+                                <div class="card-sub" style="margin:0">
+                                    Separate C1–C5 assessment
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="assessmentA"></div>
+
+                        <div class="field">
+                            <label>Evidence / Rationale</label>
+                            <textarea id="evidenceA" placeholder="Enter evidence supporting the assessment"></textarea>
+                        </div>
+
+                    </div>
+
+
+                    <div class="card">
+
+                        <div class="constituent-head">
+                            <div class="constituent-badge">B</div>
+                            <div>
+                                <strong id="assessmentNameB">Constituent B</strong>
+                                <div class="card-sub" style="margin:0">
+                                    Separate C1–C5 assessment
+                                </div>
+                            </div>
+                        </div>
+
+                        <div id="assessmentB"></div>
+
+                        <div class="field">
+                            <label>Evidence / Rationale</label>
+                            <textarea id="evidenceB" placeholder="Enter evidence supporting the assessment"></textarea>
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <div class="card">
+
+                    <h3>Live PMOA Calculation</h3>
+
+                    <div class="grid grid-3">
+
+                        <div class="metric">
+                            <div class="label">Constituent A PMOA</div>
+                            <div id="livePmoaA" class="value">0.00</div>
+                            <div class="hint">Σ(score × weight)</div>
+                        </div>
+
+                        <div class="metric">
+                            <div class="label">Constituent B PMOA</div>
+                            <div id="livePmoaB" class="value">0.00</div>
+                            <div class="hint">Σ(score × weight)</div>
+                        </div>
+
+                        <div class="metric">
+                            <div class="label">Primary Contributor</div>
+                            <div id="livePrimary" class="value" style="font-size:19px">—</div>
+                            <div class="hint">Based on higher weighted PMOA score</div>
+                        </div>
+
+                    </div>
+
+                    <div class="formula" style="margin-top:15px">
+                        <code>
+                            PMOA Score = (C1×0.30) + (C2×0.25) + (C3×0.15) + (C4×0.10) + (C5×0.20)
+                        </code>
+                        <small>
+                            Scores are entered independently for each constituent on a 0–5 scale.
+                        </small>
+                    </div>
+
+                </div>
+
+                <div class="section-actions">
+                    <button id="assessmentProceed" class="btn primary" type="button">
+                        Proceed to Module Upload →
+                    </button>
+                </div>
+
+            </section>
+
+
+            <!-- =====================================================
+                 MODULES
+            ====================================================== -->
+
+            <section id="page-modules" class="page">
+
+                <div class="card">
+
+                    <h3>PA-ITD M0–M6 Documentation Upload</h3>
+
+                    <p class="card-sub">
+                        Upload PDF evidence for each PA-ITD module. The platform
+                        tracks module coverage, file metadata and browser-side
+                        evidence availability.
+                    </p>
+
+                    <div id="moduleUploads"></div>
+
+                    <div class="alert warn">
+                        PDF evidence metrics shown by this prototype are
+                        conceptual PA-ITD indices and are not validated regulatory scores.
+                    </div>
+
+                </div>
+
+                <div class="card">
+
+                    <h3>Documentation Metrics</h3>
+
+                    <div class="grid grid-4">
+
+                        <div class="metric">
+                            <div class="label">Module Coverage</div>
+                            <div id="moduleCoverage" class="value">0%</div>
+                            <div class="progress"><span id="moduleCoverageBar"></span></div>
+                        </div>
+
+                        <div class="metric">
+                            <div class="label">Evidence Coverage</div>
+                            <div id="evidenceCoverage" class="value">0%</div>
+                            <div class="progress"><span id="evidenceCoverageBar"></span></div>
+                        </div>
+
+                        <div class="metric">
+                            <div class="label">Documentation Readiness</div>
+                            <div id="docReadiness" class="value">0%</div>
+                            <div class="progress"><span id="docReadinessBar"></span></div>
+                        </div>
+
+                        <div class="metric">
+                            <div class="label">PMOA Evidence</div>
+                            <div id="pmoaEvidence" class="value">0%</div>
+                            <div class="progress"><span id="pmoaEvidenceBar"></span></div>
+                        </div>
+
+                    </div>
+
+                </div>
+
+                <div class="section-actions">
+                    <button id="modulesProceed" class="btn primary" type="button">
+                        Calculate Assessment →
+                    </button>
+                </div>
+
+            </section>
+
+
+            <!-- =====================================================
+                 ASSESSMENT DASHBOARD
+            ====================================================== -->
+
+            <section id="page-dashboard" class="page">
+
+                <div class="card">
+
+                    <h3>PA-ITD Assessment Dashboard</h3>
+
+                    <p class="card-sub">
+                        Consolidated result of PMOA assessment and documentation readiness.
+                    </p>
+
+                    <div class="grid grid-4">
+
+                        <div class="metric">
+                            <div class="label">PMOA Classification</div>
+                            <div id="pmoaClassification" class="value" style="font-size:20px">Not Assessed</div>
+                        </div>
+
+                        <div class="metric">
+                            <div class="label">PMOA Confidence Index</div>
+                            <div id="pmoaConfidence" class="value">0%</div>
+                            <div class="progress"><span id="pmoaConfidenceBar"></span></div>
+                        </div>
+
+                        <div class="metric">
+                            <div class="label">Regulatory Complexity Index</div>
+                            <div id="rciValue" class="value">0</div>
+                            <div class="progress"><span id="rciBar"></span></div>
+                        </div>
+
+                        <div class="metric">
+                            <div class="label">Submission Clarity Index</div>
+                            <div id="pciValue" class="value">0</div>
+                            <div class="progress"><span id="pciBar"></span></div>
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <div class="card">
+
+                    <h3>Adaptive Assessment Matrix</h3>
+
+                    <div class="table-wrap">
+
+                        <table>
+
+                            <thead>
+                                <tr>
+                                    <th>Dimension</th>
+                                    <th>Constituent A</th>
+                                    <th>Constituent B</th>
+                                    <th>Integrated Signal</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="adaptiveMatrixBody"></tbody>
+
+                        </table>
+
+                    </div>
+
+                </div>
+
+
+                <div class="card">
+
+                    <h3>Assessment Summary</h3>
+
+                    <div id="assessmentSummary"></div>
+
+                </div>
+
+                <div class="card">
+
+                    <h3>Index Formulas</h3>
+
+                    <div class="formula">
+                        <code>
+                            PMOA-CI = 0.40(Evidence Completeness) + 0.30(Score Consistency) + 0.30(Assessment Completeness)
+                        </code>
+                    </div>
+
+                    <div class="formula">
+                        <code>
+                            RCI = 0.25E + 0.20J + 0.20C + 0.15S + 0.20M
+                        </code>
+                        <small>
+                            E = Evidence Completeness; J = Justification Completeness;
+                            C = C1–C5 Consistency; S = Source Quality; M = Module Coverage.
+                        </small>
+                    </div>
+
+                    <div class="formula">
+                        <code>
+                            PCI = 0.20P + 0.20K + 0.20A + 0.20D + 0.20G
+                        </code>
+                        <small>
+                            P = Product Identity; K = Constituents; A = PMOA;
+                            D = Documentation; G = Global/Lifecycle readiness.
+                        </small>
+                    </div>
+
+                </div>
+
+                <div class="section-actions">
+                    <button id="dashboardProceed" class="btn primary" type="button">
+                        Proceed to Digital Regulatory Twin →
+                    </button>
+                </div>
+
+            </section>
+
+
+            <!-- =====================================================
+                 DIGITAL TWIN
+            ====================================================== -->
+
+            <section id="page-twin" class="page">
+
+                <div class="twin-dashboard">
+
+                    <div class="twin-status">
+
+                        <h3>Digital Regulatory Twin</h3>
+
+                        <p class="card-sub">
+                            The Digital Twin integrates the PA-ITD assessment,
+                            evidence layer, regulatory knowledge structure,
+                            pathway parameters and scenario simulation.
+                        </p>
+
+                        <div class="engine">
+
+                            <div id="engine1" class="engine-node">
+                                Data Acquisition
+                            </div>
+
+                            <div id="engine2" class="engine-node">
+                                Evidence Harmonization
+                            </div>
+
+                            <div id="engine3" class="engine-node">
+                                PMOA Engine
+                            </div>
+
+                            <div id="engine4" class="engine-node">
+                                Risk Engine
+                            </div>
+
+                            <div id="engine5" class="engine-node">
+                                Scenario Simulator
+                            </div>
+
+                            <div id="engine6" class="engine-node">
+                                Regulatory Output
+                            </div>
+
+                        </div>
+
+                    </div>
+
+
+                    <div class="card">
+
+                        <h3>Twin Configuration</h3>
+
+                        <div class="grid grid-2">
+
+                            <div class="field">
+                                <label for="iterations">Monte Carlo Iterations</label>
+
+                                <select id="iterations">
+                                    <option value="1000">1,000</option>
+                                    <option value="2500">2,500</option>
+                                    <option value="5000">5,000</option>
+                                    <option value="10000" selected>10,000</option>
+                                    <option value="25000">25,000</option>
+                                    <option value="50000">50,000</option>
+                                </select>
+                            </div>
+
+                            <div class="field">
+                                <label for="historyWindow">Historical Relevance Window</label>
+
+                                <select id="historyWindow">
+                                    <option value="1">1 year</option>
+                                    <option value="3">3 years</option>
+                                    <option value="5" selected>5 years</option>
+                                    <option value="7">7 years</option>
+                                    <option value="10">10 years</option>
+                                    <option value="all">All historical</option>
+                                </select>
+                            </div>
+
+                        </div>
+
+                        <div class="alert">
+                            Simulation outputs are conceptual demonstration outputs
+                            and must not be interpreted as validated regulatory predictions.
+                        </div>
+
+                    </div>
+
+
+                    <div class="card">
+
+                        <h3>Digital Twin Execution</h3>
+
+                        <p class="card-sub">
+                            Click the button below to execute the complete twin workflow.
+                        </p>
+
+                        <button id="runTwinBtn" class="primary-btn" type="button">
+                            Run Complete Digital Twin →
+                        </button>
+
+                        <div id="twinProgressText" style="margin-top:12px;color:#9eacc0">
+                            Engine waiting for execution.
+                        </div>
+
+                    </div>
+
+
+                    <div id="twinResults" class="hidden">
+
+                        <div class="card">
+
+                            <h3>Digital Twin Results</h3>
+
+                            <div class="sim-results">
+
+                                <div class="metric">
+                                    <div class="label">Mean Timeline</div>
+                                    <div id="twinMean" class="value">0</div>
+                                    <div class="hint">days</div>
+                                </div>
+
+                                <div class="metric">
+                                    <div class="label">Median Timeline</div>
+                                    <div id="twinMedian" class="value">0</div>
+                                    <div class="hint">days</div>
+                                </div>
+
+                                <div class="metric">
+                                    <div class="label">P90 Timeline</div>
+                                    <div id="twinP90" class="value">0</div>
+                                    <div class="hint">days</div>
+                                </div>
+
+                                <div class="metric">
+                                    <div class="label">Twin Signal</div>
+                                    <div id="twinSignal" class="value" style="font-size:20px">
+                                        —
+                                    </div>
+                                </div>
+
+                            </div>
+
+                        </div>
+
+
+                        <div class="card">
+
+                            <h3>Global Pathway Intelligence</h3>
+
+                            <div class="table-wrap">
+
+                                <table>
+
+                                    <thead>
+                                        <tr>
+                                            <th>Jurisdiction</th>
+                                            <th>Conceptual Baseline</th>
+                                            <th>Simulated Median</th>
+                                            <th>Relative Signal</th>
+                                        </tr>
+                                    </thead>
+
+                                    <tbody id="pathwayBody"></tbody>
+
+                                </table>
+
+                            </div>
+
+                        </div>
+
+                        <div class="section-actions">
+                            <button id="twinProceed" class="btn primary" type="button">
+                                Proceed to Integrated Dashboard →
+                            </button>
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </section>
+
+
+            <!-- =====================================================
+                 INTEGRATED
+            ====================================================== -->
+
+            <section id="page-integrated" class="page">
+
+                <div class="card">
+
+                    <h3>Final Integrated PA-ITD Dashboard</h3>
+
+                    <p class="card-sub">
+                        Combined view of the PA-ITD assessment and Digital Regulatory Twin.
+                    </p>
+
+                    <div class="grid grid-4">
+
+                        <div class="metric">
+                            <div class="label">PMOA Classification</div>
+                            <div id="intClassification" class="value" style="font-size:19px">—</div>
+                        </div>
+
+                        <div class="metric">
+                            <div class="label">PMOA Confidence</div>
+                            <div id="intConfidence" class="value">0%</div>
+                        </div>
+
+                        <div class="metric">
+                            <div class="label">RCI</div>
+                            <div id="intRCI" class="value">0</div>
+                        </div>
+
+                        <div class="metric">
+                            <div class="label">PCI</div>
+                            <div id="intPCI" class="value">0</div>
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <div class="card">
+
+                    <h3>Constituent Comparison</h3>
+
+                    <div class="table-wrap">
+
+                        <table>
+
+                            <thead>
+                                <tr>
+                                    <th>Criterion</th>
+                                    <th>Weight</th>
+                                    <th id="intNameA">Constituent A</th>
+                                    <th id="intNameB">Constituent B</th>
+                                </tr>
+                            </thead>
+
+                            <tbody id="integratedScoreBody"></tbody>
+
+                        </table>
+
+                    </div>
+
+                </div>
+
+
+                <div class="card">
+
+                    <h3>Digital Twin Summary</h3>
+
+                    <div class="grid grid-4">
+
+                        <div class="metric">
+                            <div class="label">Median Timeline</div>
+                            <div id="intMedian" class="value">0</div>
+                            <div class="hint">days</div>
+                        </div>
+
+                        <div class="metric">
+                            <div class="label">P90 Timeline</div>
+                            <div id="intP90" class="value">0</div>
+                            <div class="hint">days</div>
+                        </div>
+
+                        <div class="metric">
+                            <div class="label">Twin Signal</div>
+                            <div id="intTwinSignal" class="value" style="font-size:19px">—</div>
+                        </div>
+
+                        <div class="metric">
+                            <div class="label">Module Coverage</div>
+                            <div id="intModuleCoverage" class="value">0%</div>
+                        </div>
+
+                    </div>
+
+                </div>
+
+
+                <div class="card">
+
+                    <h3>Final Regulatory Assessment</h3>
+
+                    <div id="finalRecommendations"></div>
+
+                </div>
+
+                <div class="section-actions">
+
+                    <button id="downloadPdfBtn" class="btn primary" type="button">
+                        Download PDF
+                    </button>
+
+                    <button id="doneBtn" class="btn green" type="button">
+                        Done ✓
+                    </button>
+
+                </div>
+
+            </section>
+
+
+            <!-- =====================================================
+                 REPORT
+            ====================================================== -->
+
+            <section id="page-report" class="page">
+
+                <div class="card">
+
+                    <h3>5-Page PA-ITD Report</h3>
+
+                    <p class="card-sub">
+                        The report contains both the PA-ITD assessment and
+                        Digital Regulatory Twin results.
+                    </p>
+
+                    <button id="reportDownloadBtn" class="primary-btn" type="button">
+                        Download PDF
+                    </button>
+
+                </div>
+
+                <div id="reportPrintArea"></div>
+
+            </section>
+
+        </main>
+
+    </div>
+
+</section>
+
+
+<!-- =========================================================
+     THANK YOU
+========================================================= -->
+
+<section id="thankYouPage">
+
+    <div class="thank-card">
+
+        <div class="check">✓</div>
+
+        <h1>Thank You</h1>
+
+        <p style="color:#aab7c9;line-height:1.7;margin:18px 0 25px">
+            The PA-ITD assessment session has been completed.
+            Your integrated assessment and Digital Regulatory Twin
+            results have been prepared.
+        </p>
+
+        <button id="backWelcomeBtn" class="primary-btn" type="button">
+            Back to Welcome Page
+        </button>
+
+    </div>
+
+</section>
+
+
+<script>
+/* =========================================================
+   PA-ITD APPLICATION ENGINE
+========================================================= */
+
+(function(){
+
+"use strict";
+
+/* ---------------------------------------------------------
+   STATE
+--------------------------------------------------------- */
+
+const state = {
+
+    email:"",
+
+    product:{
+        name:"",
+        category:"",
+        intendedUse:"",
+        targetSite:""
+    },
+
+    constituents:[
+        {
+            type:"",
+            name:"",
+            scores:{
+                C1:0,
+                C2:0,
+                C3:0,
+                C4:0,
+                C5:0
+            },
+            evidence:""
+        },
+        {
+            type:"",
+            name:"",
+            scores:{
+                C1:0,
+                C2:0,
+                C3:0,
+                C4:0,
+                C5:0
+            },
+            evidence:""
+        }
+    ],
+
+    modules:{
+        M0:null,
+        M1:null,
+        M2:null,
+        M3:null,
+        M4:null,
+        M5:null,
+        M6:null
+    },
+
+    metrics:{
+        moduleCoverage:0,
+        evidenceCoverage:0,
+        documentationReadiness:0,
+        pmoaEvidence:0,
+        pmoaA:0,
+        pmoaB:0,
+        pmoaConfidence:0,
+        rci:0,
+        pci:0
+    },
+
+    twin:{
+        executed:false,
+        mean:0,
+        median:0,
+        p90:0,
+        signal:"—",
+        pathways:[]
+    }
+
+};
+
+
+/* ---------------------------------------------------------
+   SAFE HELPERS
+--------------------------------------------------------- */
+
+function $(id){
+    return document.getElementById(id);
+}
+
+function setText(id,value){
+
+    const el = $(id);
+
+    if(el){
+        el.textContent = value;
+    }
+
+}
+
+function setValue(id,value){
+
+    const el = $(id);
+
+    if(el){
+        el.value = value;
+    }
+
+}
+
+function show(id){
+
+    const el = $(id);
+
+    if(el){
+        el.classList.remove("hidden");
+    }
+
+}
+
+function hide(id){
+
+    const el = $(id);
+
+    if(el){
+        el.classList.add("hidden");
+    }
+
+}
+
+function clamp(value,min,max){
+
+    return Math.max(min,Math.min(max,value));
+
+}
+
+
+/* ---------------------------------------------------------
+   PAGE NAVIGATION
+--------------------------------------------------------- */
+
+const pageTitles = {
+
+    setup:[
+        "Product & Constituents",
+        "Define the product and select exactly two constituents."
+    ],
+
+    matrix:[
+        "C1–C5 PMOA Matrix",
+        "Review the complete scoring matrix before assessment."
+    ],
+
+    assessment:[
+        "C1–C5 PMOA Assessment",
+        "Assess each constituent independently."
+    ],
+
+    modules:[
+        "M0–M6 Documentation Upload",
+        "Upload PDF evidence for all PA-ITD modules."
+    ],
+
+    dashboard:[
+        "Assessment Dashboard",
+        "Review PMOA, confidence, RCI, PCI and adaptive assessment."
+    ],
+
+    twin:[
+        "Digital Regulatory Twin",
+        "Execute the integrated scenario simulation engine."
+    ],
+
+    integrated:[
+        "Integrated Dashboard",
+        "Combined PA-ITD and Digital Regulatory Twin results."
+    ],
+
+    report:[
+        "PA-ITD Report",
+        "Five-page print-ready regulatory assessment report."
+    ]
+
+};
+
+
+function navigate(page){
+
+    document.querySelectorAll(".page").forEach(function(el){
+        el.classList.remove("active");
+    });
+
+    const target = $("page-" + page);
+
+    if(target){
+        target.classList.add("active");
+    }
+
+    document.querySelectorAll(".side-menu button").forEach(function(btn){
+
+        btn.classList.toggle(
+            "active",
+            btn.dataset.page === page
+        );
+
+    });
+
+    if(pageTitles[page]){
+
+        setText("pageTitle",pageTitles[page][0]);
+        setText("pageSubtitle",pageTitles[page][1]);
+
+    }
+
+    window.scrollTo({
+        top:0,
+        behavior:"smooth"
+    });
+
+}
+
+
+/* ---------------------------------------------------------
+   WELCOME / LOGIN
+--------------------------------------------------------- */
+
+$("exploreBtn").addEventListener("click",function(){
+
+    show("architectureModal");
+
+});
+
+$("closeArchitecture").addEventListener("click",function(){
+
+    hide("architectureModal");
+
+});
+
+$("loginBtn").addEventListener("click",function(){
+
+    show("loginModal");
+
+});
+
+$("closeLogin").addEventListener("click",function(){
+
+    hide("loginModal");
+
+});
+
+
+/* ---------------------------------------------------------
+   EMAIL / PASSWORD VERIFICATION
+--------------------------------------------------------- */
+
+function completeLogin(){
+    hide("verificationSuccessModal");
+    hide("loginModal");
+    hide("welcomePage");
+    const app = $("app");
+    if(app){ app.style.display="block"; }
+    navigate("setup");
+}
+
+const loginSubmitBtn = $("loginSubmitBtn");
+if(loginSubmitBtn){
+    loginSubmitBtn.addEventListener("click",function(){
+        const email = $("loginEmail").value.trim();
+        const password = $("loginPassword").value.trim();
+
+        if(!email){
+            alert("Please enter your email.");
+            $("loginEmail").focus();
+            return;
+        }
+
+        if(!/^\S+@\S+\.\S+$/.test(email)){
+            alert("Please enter a valid email address.");
+            $("loginEmail").focus();
+            return;
+        }
+
+        if(!password){
+            alert("Please enter your password.");
+            $("loginPassword").focus();
+            return;
+        }
+
+        state.email = email;
+        show("verificationSuccessModal");
+    });
+}
+
+const continueAfterVerification = $("continueAfterVerification");
+if(continueAfterVerification){
+    continueAfterVerification.addEventListener("click",completeLogin);
+}
+
+/* ---------------------------------------------------------
+   PRODUCT + CONSTITUENTS
+--------------------------------------------------------- */
+
+function readSetup(){
+
+    state.product.name =
+        $("productName").value.trim();
+
+    state.product.category =
+        $("productCategory").value;
+
+    state.product.intendedUse =
+        $("intendedUse").value.trim();
+
+    state.product.targetSite =
+        $("targetSite").value.trim();
+
+    state.constituents[0].type =
+        $("constTypeA").value;
+
+    state.constituents[0].name =
+        $("constNameA").value.trim();
+
+    state.constituents[1].type =
+        $("constTypeB").value;
+
+    state.constituents[1].name =
+        $("constNameB").value.trim();
+
+}
+
+function constituentsValid(){
+
+    readSetup();
+
+    const a = state.constituents[0];
+    const b = state.constituents[1];
+
+    if(!a.type || !a.name || !b.type || !b.name){
+
+        setText(
+            "constituentStatus",
+            "Both constituent type and name are required."
+        );
+
+        return false;
+
+    }
+
+    if(
+        a.type === b.type &&
+        a.name.toLowerCase() === b.name.toLowerCase()
+    ){
+
+        setText(
+            "constituentStatus",
+            "Constituent A and Constituent B cannot be identical."
+        );
+
+        return false;
+
+    }
+
+    setText(
+        "constituentStatus",
+        "✓ Exactly two constituents selected successfully."
+    );
+
+    const status = $("constituentStatus");
+
+    if(status){
+
+        status.classList.remove("warn");
+        status.classList.add("good");
+
+    }
+
+    return true;
+
+}
+
+$("continueToMatrix").addEventListener("click",function(){
+
+    if(!constituentsValid()){
+
+        return;
+
+    }
+
+    navigate("matrix");
+
+});
+
+
+/* ---------------------------------------------------------
+   MATRIX
+--------------------------------------------------------- */
+
+$("matrixProceed").addEventListener("click",function(){
+
+    if(!constituentsValid()){
+
+        navigate("setup");
+
+        return;
+
+    }
+
+    renderAssessment();
+
+    navigate("assessment");
+
+});
+
+
+/* ---------------------------------------------------------
+   C1-C5 DATA
+--------------------------------------------------------- */
+
+const criteria = [
+
+    {
+        id:"C1",
+        name:"Mechanism-of-Action Strength",
+        weight:.30
+    },
+
+    {
+        id:"C2",
+        name:"Therapeutic Contribution",
+        weight:.25
+    },
+
+    {
+        id:"C3",
+        name:"Duration of Therapeutic Action",
+        weight:.15
+    },
+
+    {
+        id:"C4",
+        name:"Site of Action",
+        weight:.10
+    },
+
+    {
+        id:"C5",
+        name:"Risk Contribution",
+        weight:.20
+    }
+
+];
+
+
+function renderAssessment(){
+
+    setText(
+        "assessmentNameA",
+        state.constituents[0].name || "Constituent A"
+    );
+
+    setText(
+        "assessmentNameB",
+        state.constituents[1].name || "Constituent B"
+    );
+
+    renderAssessmentFor(
+        0,
+        "assessmentA"
+    );
+
+    renderAssessmentFor(
+        1,
+        "assessmentB"
+    );
+
+}
+
+
+function renderAssessmentFor(index,containerId){
+
+    const container = $(containerId);
+
+    if(!container){
+
+        return;
+
+    }
+
+    container.innerHTML="";
+
+    criteria.forEach(function(c){
+
+        const row = document.createElement("div");
+
+        row.className="score-row";
+
+        row.innerHTML = `
+            <label>${c.id}</label>
+
+            <input
+                class="score-range"
+                type="range"
+                min="0"
+                max="5"
+                step="1"
+                value="${state.constituents[index].scores[c.id]}"
+                data-index="${index}"
+                data-criterion="${c.id}"
+            >
+
+            <div class="score-value"
+                 id="score-${index}-${c.id}">
+                ${state.constituents[index].scores[c.id]}
+            </div>
+        `;
+
+        container.appendChild(row);
+
+        const range =
+            row.querySelector(".score-range");
+
+        if(range){
+
+            range.addEventListener("input",function(){
+
+                const score =
+                    Number(range.value);
+
+                state.constituents[index].scores[c.id] =
+                    score;
+
+                setText(
+                    "score-"+index+"-"+c.id,
+                    score
+                );
+
+                updateLivePMOA();
+
+            });
+
+        }
+
+    });
+
+}
+
+
+function calculatePMOA(index){
+
+    let total=0;
+
+    criteria.forEach(function(c){
+
+        total +=
+            Number(state.constituents[index].scores[c.id] || 0)
+            * c.weight;
+
+    });
+
+    return total;
+
+}
+
+
+function updateLivePMOA(){
+
+    const a =
+        calculatePMOA(0);
+
+    const b =
+        calculatePMOA(1);
+
+    state.metrics.pmoaA=a;
+    state.metrics.pmoaB=b;
+
+    setText(
+        "livePmoaA",
+        a.toFixed(2)
+    );
+
+    setText(
+        "livePmoaB",
+        b.toFixed(2)
+    );
+
+    let primary="—";
+
+    if(a > b){
+        primary =
+            state.constituents[0].name || "Constituent A";
+    }
+    else if(b > a){
+        primary =
+            state.constituents[1].name || "Constituent B";
+    }
+    else if(a === b && a > 0){
+        primary="Equal contribution";
+    }
+
+    setText(
+        "livePrimary",
+        primary
+    );
+
+}
+
+
+$("assessmentProceed").addEventListener("click",function(){
+
+    state.constituents[0].evidence =
+        $("evidenceA").value.trim();
+
+    state.constituents[1].evidence =
+        $("evidenceB").value.trim();
+
+    updateLivePMOA();
+
+    renderModules();
+
+    navigate("modules");
+
+});
+
+
+/* ---------------------------------------------------------
+   MODULE UPLOAD
+--------------------------------------------------------- */
+
+const moduleInfo = {
+
+    M0:"Product Identification & PMOA Assessment",
+    M1:"Administrative & Regulatory Strategy",
+    M2:"Benefit–Risk Summary",
+    M3:"Integrated Quality / Manufacturing / Interaction",
+    M4:"Nonclinical Evidence",
+    M5:"Clinical Evidence",
+    M6:"Lifecycle Regulatory Intelligence"
+
+};
+
+
+function renderModules(){
+
+    const container =
+        $("moduleUploads");
+
+    if(!container){
+
+        return;
+
+    }
+
+    container.innerHTML="";
+
+    Object.keys(moduleInfo).forEach(function(code){
+
+        const row =
+            document.createElement("div");
+
+        row.className="module-upload";
+
+        row.innerHTML=`
+
+            <div class="module-code">${code}</div>
+
+            <div>
+                <strong>${moduleInfo[code]}</strong>
+                <div id="${code}-status"
+                     class="file-status">
+                    No PDF selected
+                </div>
+            </div>
+
+            <input
+                id="${code}-file"
+                type="file"
+                accept="application/pdf,.pdf"
+            >
+
+        `;
+
+        container.appendChild(row);
+
+        const input =
+            row.querySelector("input");
+
+        if(input){
+
+            input.addEventListener("change",function(){
+
+                const file =
+                    input.files && input.files[0];
+
+                if(!file){
+
+                    state.modules[code]=null;
+
+                    setText(
+                        code+"-status",
+                        "No PDF selected"
+                    );
+
+                    calculateDocumentation();
+
+                    return;
+
+                }
+
+                if(
+                    file.type !== "application/pdf" &&
+                    !file.name.toLowerCase().endsWith(".pdf")
+                ){
+
+                    alert(
+                        code+" requires a PDF file."
+                    );
+
+                    input.value="";
+
+                    return;
+
+                }
+
+                state.modules[code]=file;
+
+                setText(
+                    code+"-status",
+                    file.name+" • "+formatBytes(file.size)+" • PDF ready"
+                );
+
+                const status =
+                    $(code+"-status");
+
+                if(status){
+                    status.classList.add("ready");
+                }
+
+                calculateDocumentation();
+
+            });
+
+        }
+
+    });
+
+}
+
+
+function formatBytes(bytes){
+
+    if(bytes === 0){
+        return "0 B";
+    }
+
+    const units=[
+        "B",
+        "KB",
+        "MB",
+        "GB"
+    ];
+
+    const i =
+        Math.floor(
+            Math.log(bytes)/Math.log(1024)
+        );
+
+    return (
+        bytes/Math.pow(1024,i)
+    ).toFixed(i===0 ? 0 : 1)
+    +" "+units[i];
+
+}
+
+
+function calculateDocumentation(){
+
+    const keys =
+        Object.keys(state.modules);
+
+    const uploaded =
+        keys.filter(function(k){
+            return state.modules[k] !== null;
+        }).length;
+
+    const moduleCoverage =
+        uploaded/keys.length*100;
+
+    /*
+       Conceptual evidence coverage:
+       Uploaded module = evidence available.
+    */
+
+    const evidenceCoverage =
+        moduleCoverage;
+
+    /*
+       Documentation readiness:
+       Module coverage plus PMOA evidence.
+    */
+
+    const evidenceA =
+        state.constituents[0].evidence.length > 10;
+
+    const evidenceB =
+        state.constituents[1].evidence.length > 10;
+
+    const pmoaEvidence =
+        (evidenceA && evidenceB) ? 100 :
+        (evidenceA || evidenceB) ? 50 : 0;
+
+    const documentationReadiness =
+        moduleCoverage*.70 +
+        pmoaEvidence*.30;
+
+    state.metrics.moduleCoverage =
+        moduleCoverage;
+
+    state.metrics.evidenceCoverage =
+        evidenceCoverage;
+
+    state.metrics.documentationReadiness =
+        documentationReadiness;
+
+    state.metrics.pmoaEvidence =
+        pmoaEvidence;
+
+    setMetric(
+        "moduleCoverage",
+        moduleCoverage
+    );
+
+    setMetric(
+        "evidenceCoverage",
+        evidenceCoverage
+    );
+
+    setMetric(
+        "docReadiness",
+        documentationReadiness
+    );
+
+    setMetric(
+        "pmoaEvidence",
+        pmoaEvidence
+    );
+
+}
+
+
+function setMetric(id,value){
+
+    setText(
+        id,
+        Math.round(value)+"%"
+    );
+
+    const bar =
+        $(id+"Bar");
+
+    if(bar){
+
+        bar.style.width =
+            clamp(value,0,100)+"%";
+
+    }
+
+}
+
+
+$("modulesProceed").addEventListener("click",function(){
+
+    calculateDocumentation();
+
+    calculateAssessmentMetrics();
+
+    renderAssessmentDashboard();
+
+    navigate("dashboard");
+
+});
+
+
+/* ---------------------------------------------------------
+   ASSESSMENT METRICS
+--------------------------------------------------------- */
+
+function scoreCompleteness(){
+
+    let total=0;
+    let complete=0;
+
+    state.constituents.forEach(function(c){
+
+        criteria.forEach(function(cr){
+
+            total++;
+
+            if(
+                Number(c.scores[cr.id]) >= 0
+            ){
+                complete++;
+            }
+
+        });
+
+    });
+
+    return total ? complete/total*100 : 0;
+
+}
+
+
+function scoreConsistency(){
+
+    const a =
+        calculatePMOA(0);
+
+    const b =
+        calculatePMOA(1);
+
+    if(a===0 && b===0){
+        return 0;
+    }
+
+    const difference =
+        Math.abs(a-b);
+
+    /*
+       Conceptual consistency indicator:
+       smaller unexplained divergence increases consistency.
+    */
+
+    return clamp(
+        100 - difference/5*100,
+        0,
+        100
+    );
+
+}
+
+
+function calculateAssessmentMetrics(){
+
+    calculateDocumentation();
+
+    const evidence =
+        state.metrics.evidenceCoverage;
+
+    const consistency =
+        scoreConsistency();
+
+    const assessment =
+        scoreCompleteness();
+
+    const pmoaConfidence =
+        .40*evidence +
+        .30*consistency +
+        .30*assessment;
+
+    const justification =
+        state.constituents[0].evidence.length > 10 &&
+        state.constituents[1].evidence.length > 10
+            ? 100
+            : 0;
+
+    const sourceQuality =
+        state.metrics.moduleCoverage;
+
+    const rci =
+        .25*evidence +
+        .20*justification +
+        .20*consistency +
+        .15*sourceQuality +
+        .20*state.metrics.moduleCoverage;
+
+    const productIdentity =
+        state.product.name &&
+        state.product.category &&
+        state.product.intendedUse
+            ? 100
+            : 0;
+
+    const constituentCompleteness =
+        state.constituents[0].type &&
+        state.constituents[0].name &&
+        state.constituents[1].type &&
+        state.constituents[1].name
+            ? 100
+            : 0;
+
+    const pm =
+        state.metrics.pmoaA > 0 ||
+        state.metrics.pmoaB > 0
+            ? 100
+            : 0;
+
+    const globalLifecycle =
+        state.metrics.moduleCoverage >= 85
+            ? 100
+            : state.metrics.moduleCoverage;
+
+    const pci =
+        .20*productIdentity +
+        .20*constituentCompleteness +
+        .20*pm +
+        .20*state.metrics.moduleCoverage +
+        .20*globalLifecycle;
+
+    state.metrics.pmoaConfidence =
+        pmoaConfidence;
+
+    state.metrics.rci =
+        rci;
+
+    state.metrics.pci =
+        pci;
+
+}
+
+
+/* ---------------------------------------------------------
+   PMOA CLASSIFICATION
+--------------------------------------------------------- */
+
+function classifyPMOA(score){
+
+    if(score <= 0){
+
+        return "Not Assessed";
+
+    }
+
+    if(score < 1){
+
+        return "Minimal";
+
+    }
+
+    if(score < 2){
+
+        return "Low";
+
+    }
+
+    if(score < 3){
+
+        return "Moderate";
+
+    }
+
+    if(score < 4){
+
+        return "High";
+
+    }
+
+    return "Dominant / Critical";
+
+}
+
+
+/* ---------------------------------------------------------
+   ASSESSMENT DASHBOARD
+--------------------------------------------------------- */
+
+function renderAssessmentDashboard(){
+
+    calculateAssessmentMetrics();
+
+    const a =
+        state.metrics.pmoaA;
+
+    const b =
+        state.metrics.pmoaB;
+
+    const dominant =
+        Math.max(a,b);
+
+    setText(
+        "pmoaClassification",
+        classifyPMOA(dominant)
+    );
+
+    setText(
+        "pmoaConfidence",
+        Math.round(state.metrics.pmoaConfidence)+"%"
+    );
+
+    const confidenceBar =
+        $("pmoaConfidenceBar");
+
+    if(confidenceBar){
+
+        confidenceBar.style.width =
+            state.metrics.pmoaConfidence+"%";
+
+    }
+
+    setText(
+        "rciValue",
+        Math.round(state.metrics.rci)
+    );
+
+    setText(
+        "pciValue",
+        Math.round(state.metrics.pci)
+    );
+
+    const rciBar =
+        $("rciBar");
+
+    const pciBar =
+        $("pciBar");
+
+    if(rciBar){
+        rciBar.style.width =
+            state.metrics.rci+"%";
+    }
+
+    if(pciBar){
+        pciBar.style.width =
+            state.metrics.pci+"%";
+    }
+
+    renderAdaptiveMatrix();
+    renderAssessmentSummary();
+
+}
+
+
+function renderAdaptiveMatrix(){
+
+    const body =
+        $("adaptiveMatrixBody");
+
+    if(!body){
+        return;
+    }
+
+    const a =
+        state.constituents[0].scores;
+
+    const b =
+        state.constituents[1].scores;
+
+    body.innerHTML="";
+
+    criteria.forEach(function(c){
+
+        const av =
+            Number(a[c.id]);
+
+        const bv =
+            Number(b[c.id]);
+
+        let signal="Balanced";
+
+        if(av > bv){
+            signal =
+                state.constituents[0].name+" stronger";
+        }
+        else if(bv > av){
+            signal =
+                state.constituents[1].name+" stronger";
+        }
+
+        const tr =
+            document.createElement("tr");
+
+        tr.innerHTML=`
+            <td><strong>${c.id} — ${c.name}</strong></td>
+            <td>${av}</td>
+            <td>${bv}</td>
+            <td>${signal}</td>
+        `;
+
+        body.appendChild(tr);
+
+    });
+
+}
+
+
+function renderAssessmentSummary(){
+
+    const box =
+        $("assessmentSummary");
+
+    if(!box){
+        return;
+    }
+
+    const a =
+        state.metrics.pmoaA;
+
+    const b =
+        state.metrics.pmoaB;
+
+    const primary =
+        a>b
+            ? state.constituents[0].name
+            : b>a
+                ? state.constituents[1].name
+                : "Equal contribution";
+
+    const confidence =
+        Math.round(
+            state.metrics.pmoaConfidence
+        );
+
+    box.innerHTML=`
+
+        <div class="alert good">
+            <strong>Primary PMOA Contributor:</strong>
+            ${escapeHtml(primary || "—")}
+        </div>
+
+        <div class="alert">
+            <strong>${escapeHtml(state.constituents[0].name || "Constituent A")}</strong>
+            weighted PMOA score =
+            <strong>${a.toFixed(2)}</strong>
+        </div>
+
+        <div class="alert">
+            <strong>${escapeHtml(state.constituents[1].name || "Constituent B")}</strong>
+            weighted PMOA score =
+            <strong>${b.toFixed(2)}</strong>
+        </div>
+
+        <div class="alert">
+            <strong>PMOA Confidence:</strong>
+            ${confidence}%
+        </div>
+
+    `;
+
+}
+
+
+function escapeHtml(value){
+
+    return String(value)
+        .replace(/&/g,"&amp;")
+        .replace(/</g,"&lt;")
+        .replace(/>/g,"&gt;")
+        .replace(/"/g,"&quot;")
+        .replace(/'/g,"&#039;");
+
+}
+
+
+/* ---------------------------------------------------------
+   DASHBOARD → TWIN
+--------------------------------------------------------- */
+
+$("dashboardProceed").addEventListener("click",function(){
+
+    calculateAssessmentMetrics();
+
+    navigate("twin");
+
+});
+
+
+/* ---------------------------------------------------------
+   DIGITAL TWIN
+--------------------------------------------------------- */
+
+const pathwayBaselines = [
+
+    {
+        name:"FDA / United States",
+        baseline:485
+    },
+
+    {
+        name:"EU",
+        baseline:515
+    },
+
+    {
+        name:"PMDA / Japan",
+        baseline:450
+    },
+
+    {
+        name:"NMPA / China",
+        baseline:520
+    },
+
+    {
+        name:"CDSCO / India",
+        baseline:420
+    },
+
+    {
+        name:"MHRA / United Kingdom",
+        baseline:450
+    },
+
+    {
+        name:"Health Canada",
+        baseline:480
+    },
+
+    {
+        name:"TGA / Australia",
+        baseline:430
+    },
+
+    {
+        name:"HSA / Singapore",
+        baseline:390
+    },
+
+    {
+        name:"MFDS / South Korea",
+        baseline:460
+    },
+
+    {
+        name:"ANVISA / Brazil",
+        baseline:540
+    }
+
+];
+
+
+function seededRandom(seed){
+
+    let x =
+        Math.sin(seed++)*10000;
+
+    return x-Math.floor(x);
+
+}
+
+
+function percentile(values,p){
+
+    if(!values.length){
+        return 0;
+    }
+
+    const sorted =
+        values.slice().sort(function(a,b){
+            return a-b;
+        });
+
+    const index =
+        (sorted.length-1)*p;
+
+    const lower =
+        Math.floor(index);
+
+    const upper =
+        Math.ceil(index);
+
+    if(lower===upper){
+        return sorted[lower];
+    }
+
+    return (
+        sorted[lower] +
+        (sorted[upper]-sorted[lower])*
+        (index-lower)
+    );
+
+}
+
+
+function executeTwin(){
+
+    const iterations =
+        Number(
+            $("iterations").value || 10000
+        );
+
+    const pmoa =
+        Math.max(
+            state.metrics.pmoaA,
+            state.metrics.pmoaB
+        );
+
+    const complexity =
+        state.metrics.rci || 0;
+
+    const evidenceGap =
+        100-state.metrics.documentationReadiness;
+
+    /*
+       Conceptual twin adjustment:
+       higher complexity and evidence gaps increase simulated duration.
+    */
+
+    const adjustment =
+        1 +
+        complexity/500 +
+        evidenceGap/1000 -
+        pmoa/100;
+
+    const values=[];
+
+    for(let i=0;i<iterations;i++){
+
+        const r =
+            seededRandom(
+                i+Math.round(
+                    state.metrics.rci*10
+                )
+            );
+
+        const noise =
+            (r-.5)*120;
+
+        const value =
+            clamp(
+                485*adjustment+noise,
+                120,
+                1200
+            );
+
+        values.push(value);
+
+    }
+
+    const mean =
+        values.reduce(
+            function(sum,v){
+                return sum+v;
+            },
+            0
+        )/values.length;
+
+    const median =
+        percentile(values,.50);
+
+    const p90 =
+        percentile(values,.90);
+
+    let signal="Favorable";
+
+    if(median>650){
+        signal="High Regulatory Delay Signal";
+    }
+    else if(median>550){
+        signal="Elevated Complexity Signal";
+    }
+    else if(median>475){
+        signal="Moderate Complexity Signal";
+    }
+
+    state.twin.executed=true;
+    state.twin.mean=mean;
+    state.twin.median=median;
+    state.twin.p90=p90;
+    state.twin.signal=signal;
+
+    state.twin.pathways =
+        pathwayBaselines.map(function(p,index){
+
+            const factor =
+                1 +
+                state.metrics.rci/1000 +
+                (100-state.metrics.documentationReadiness)/1500 -
+                pmoa/200;
+
+            const deterministicNoise =
+                (
+                    seededRandom(
+                        index+12345
+                    )-.5
+                )*100;
+
+            const simulated =
+                clamp(
+                    p.baseline*factor+
+                    deterministicNoise,
+                    100,
+                    1200
+                );
+
+            let relative="Favorable";
+
+            if(simulated > p.baseline+60){
+                relative="Elevated";
+            }
+            else if(simulated > p.baseline+30){
+                relative="Moderate";
+            }
+
+            return {
+                name:p.name,
+                baseline:p.baseline,
+                simulated:simulated,
+                relative:relative
+            };
+
+        });
+
+}
+
+
+function animateTwin(){
+
+    const nodes =
+        [
+            "engine1",
+            "engine2",
+            "engine3",
+            "engine4",
+            "engine5",
+            "engine6"
+        ];
+
+    let index=0;
+
+    setText(
+        "twinProgressText",
+        "Initializing Digital Regulatory Twin..."
+    );
+
+    nodes.forEach(function(id){
+
+        const node =
+            $(id);
+
+        if(node){
+            node.classList.remove("active");
+        }
+
+    });
+
+    const interval =
+        setInterval(function(){
+
+            if(index >= nodes.length){
+
+                clearInterval(interval);
+
+                executeTwin();
+                renderTwinResults();
+
+                return;
+
+            }
+
+            const node =
+                $(nodes[index]);
+
+            if(node){
+
+                node.classList.add("active");
+
+            }
+
+            const labels=[
+                "Acquiring data...",
+                "Harmonizing evidence...",
+                "Running PMOA engine...",
+                "Calculating risk...",
+                "Running scenario simulation...",
+                "Generating regulatory outputs..."
+            ];
+
+            setText(
+                "twinProgressText",
+                labels[index]
+            );
+
+            index++;
+
+        },500);
+
+}
+
+
+$("runTwinBtn").addEventListener("click",function(){
+
+    animateTwin();
+
+});
+
+
+function renderTwinResults(){
+
+    show("twinResults");
+
+    setText(
+        "twinMean",
+        Math.round(state.twin.mean)
+    );
+
+    setText(
+        "twinMedian",
+        Math.round(state.twin.median)
+    );
+
+    setText(
+        "twinP90",
+        Math.round(state.twin.p90)
+    );
+
+    setText(
+        "twinSignal",
+        state.twin.signal
+    );
+
+    const body =
+        $("pathwayBody");
+
+    if(!body){
+        return;
+    }
+
+    body.innerHTML="";
+
+    state.twin.pathways.forEach(function(p){
+
+        const tr =
+            document.createElement("tr");
+
+        tr.innerHTML=`
+            <td><strong>${escapeHtml(p.name)}</strong></td>
+            <td>${Math.round(p.baseline)} days*</td>
+            <td>${Math.round(p.simulated)} days</td>
+            <td>${p.relative}</td>
+        `;
+
+        body.appendChild(tr);
+
+    });
+
+}
+
+
+$("twinProceed").addEventListener("click",function(){
+
+    if(!state.twin.executed){
+
+        alert(
+            "Please run the complete Digital Regulatory Twin first."
+        );
+
+        return;
+
+    }
+
+    renderIntegratedDashboard();
+
+    navigate("integrated");
+
+});
+
+
+/* ---------------------------------------------------------
+   INTEGRATED DASHBOARD
+--------------------------------------------------------- */
+
+function renderIntegratedDashboard(){
+
+    calculateAssessmentMetrics();
+
+    setText(
+        "intClassification",
+        classifyPMOA(
+            Math.max(
+                state.metrics.pmoaA,
+                state.metrics.pmoaB
+            )
+        )
+    );
+
+    setText(
+        "intConfidence",
+        Math.round(
+            state.metrics.pmoaConfidence
+        )+"%"
+    );
+
+    setText(
+        "intRCI",
+        Math.round(state.metrics.rci)
+    );
+
+    setText(
+        "intPCI",
+        Math.round(state.metrics.pci)
+    );
+
+    setText(
+        "intMedian",
+        Math.round(state.twin.median)
+    );
+
+    setText(
+        "intP90",
+        Math.round(state.twin.p90)
+    );
+
+    setText(
+        "intTwinSignal",
+        state.twin.signal
+    );
+
+    setText(
+        "intModuleCoverage",
+        Math.round(
+            state.metrics.moduleCoverage
+        )+"%"
+    );
+
+    setText(
+        "intNameA",
+        state.constituents[0].name ||
+        "Constituent A"
+    );
+
+    setText(
+        "intNameB",
+        state.constituents[1].name ||
+        "Constituent B"
+    );
+
+    renderIntegratedScores();
+
+    renderFinalRecommendations();
+
+}
+
+
+function renderIntegratedScores(){
+
+    const body =
+        $("integratedScoreBody");
+
+    if(!body){
+        return;
+    }
+
+    body.innerHTML="";
+
+    criteria.forEach(function(c){
+
+        const tr =
+            document.createElement("tr");
+
+        const a =
+            state.constituents[0].scores[c.id];
+
+        const b =
+            state.constituents[1].scores[c.id];
+
+        const wa =
+            a*c.weight;
+
+        const wb =
+            b*c.weight;
+
+        tr.innerHTML=`
+            <td>
+                <strong>${c.id}</strong><br>
+                ${c.name}
+            </td>
+
+            <td>${(c.weight*100).toFixed(0)}%</td>
+
+            <td>
+                Score: ${a}<br>
+                Weighted: ${wa.toFixed(2)}
+            </td>
+
+            <td>
+                Score: ${b}<br>
+                Weighted: ${wb.toFixed(2)}
+            </td>
+        `;
+
+        body.appendChild(tr);
+
+    });
+
+    const total =
+        document.createElement("tr");
+
+    total.innerHTML=`
+        <td><strong>Total PMOA</strong></td>
+        <td>100%</td>
+        <td><strong>${state.metrics.pmoaA.toFixed(2)}</strong></td>
+        <td><strong>${state.metrics.pmoaB.toFixed(2)}</strong></td>
+    `;
+
+    body.appendChild(total);
+
+}
+
+
+function renderFinalRecommendations(){
+
+    const box =
+        $("finalRecommendations");
+
+    if(!box){
+        return;
+    }
+
+    const recommendations=[];
+
+    if(state.metrics.moduleCoverage < 100){
+
+        recommendations.push({
+            cls:"warn",
+            text:
+                "Complete the missing PA-ITD M0–M6 documentation modules."
+        });
+
+    }
+
+    if(state.metrics.pmoaConfidence < 70){
+
+        recommendations.push({
+            cls:"warn",
+            text:
+                "Increase evidence quality and assessment justification to improve PMOA confidence."
+        });
+
+    }
+
+    if(state.metrics.rci >= 70){
+
+        recommendations.push({
+            cls:"danger",
+            text:
+                "High regulatory complexity signal detected. Additional regulatory strategy and evidence planning are recommended."
+        });
+
+    }
+    else{
+
+        recommendations.push({
+            cls:"good",
+            text:
+                "Regulatory complexity is not classified as high by the prototype index."
+        });
+
+    }
+
+    if(state.twin.signal.includes("High")){
+
+        recommendations.push({
+            cls:"danger",
+            text:
+                "Digital Twin indicates an elevated delay signal under the selected scenario."
+        });
+
+    }
+    else{
+
+        recommendations.push({
+            cls:"good",
+            text:
+                "Digital Twin does not indicate a high delay signal under the selected scenario."
+        });
+
+    }
+
+    box.innerHTML =
+        recommendations.map(function(r){
+
+            return `
+                <div class="alert ${r.cls}">
+                    ${r.text}
+                </div>
+            `;
+
+        }).join("");
+
+}
+
+
+/* ---------------------------------------------------------
+   REPORT GENERATION
+--------------------------------------------------------- */
+
+function buildReport(){
+
+    calculateAssessmentMetrics();
+
+    const a =
+        state.metrics.pmoaA;
+
+    const b =
+        state.metrics.pmoaB;
+
+    const classification =
+        classifyPMOA(
+            Math.max(a,b)
+        );
+
+    const report =
+        $("reportPrintArea");
+
+    if(!report){
+        return;
+    }
+
+    const moduleRows =
+        Object.keys(moduleInfo).map(function(code){
+
+            const file =
+                state.modules[code];
+
+            return `
+                <tr>
+                    <td>${code}</td>
+                    <td>${moduleInfo[code]}</td>
+                    <td>${file ? "Uploaded" : "Not uploaded"}</td>
+                    <td>${file ? escapeHtml(file.name) : "—"}</td>
+                </tr>
+            `;
+
+        }).join("");
+
+    const criterionRows =
+        criteria.map(function(c){
+
+            const av =
+                state.constituents[0].scores[c.id];
+
+            const bv =
+                state.constituents[1].scores[c.id];
+
+            return `
+                <tr>
+                    <td>${c.id}</td>
+                    <td>${c.name}</td>
+                    <td>${(c.weight*100).toFixed(0)}%</td>
+                    <td>${av}</td>
+                    <td>${(av*c.weight).toFixed(2)}</td>
+                    <td>${bv}</td>
+                    <td>${(bv*c.weight).toFixed(2)}</td>
+                </tr>
+            `;
+
+        }).join("");
+
+    const pathwayRows =
+        state.twin.pathways.map(function(p){
+
+            return `
+                <tr>
+                    <td>${escapeHtml(p.name)}</td>
+                    <td>${Math.round(p.baseline)}</td>
+                    <td>${Math.round(p.simulated)}</td>
+                    <td>${p.relative}</td>
+                </tr>
+            `;
+
+        }).join("");
+
+    const date =
+        new Date().toLocaleString();
+
+    report.innerHTML = `
+
+        <!-- PAGE 1 -->
+
+        <div class="report-page">
+
+            <div class="report-header">
+
+                <h1>PA-ITD Regulatory Assessment Report</h1>
+
+                <p>
+                    PMOA-Integrated Technical Documentation —
+                    Digital Regulatory Twin Prototype
+                </p>
+
+                <p>
+                    Generated: ${escapeHtml(date)}
+                </p>
+
+            </div>
+
+            <h2>Executive Summary</h2>
+
+            <p>
+                This report presents the integrated PA-ITD assessment
+                for the defined combination product, including
+                constituent-specific PMOA assessment, documentation
+                readiness, regulatory indices and Digital Regulatory Twin
+                scenario outputs.
+            </p>
+
+            <div class="report-kpis" style="margin-top:18px">
+
+                <div class="report-kpi">
+                    <small>PMOA Classification</small>
+                    <strong>${classification}</strong>
+                </div>
+
+                <div class="report-kpi">
+                    <small>PMOA Confidence</small>
+                    <strong>${Math.round(state.metrics.pmoaConfidence)}%</strong>
+                </div>
+
+                <div class="report-kpi">
+                    <small>RCI</small>
+                    <strong>${Math.round(state.metrics.rci)}</strong>
+                </div>
+
+                <div class="report-kpi">
+                    <small>PCI</small>
+                    <strong>${Math.round(state.metrics.pci)}</strong>
+                </div>
+
+            </div>
+
+            <h2>Product</h2>
+
+            <table>
+                <tr>
+                    <th>Parameter</th>
+                    <th>Value</th>
+                </tr>
+                <tr>
+                    <td>Product Name</td>
+                    <td>${escapeHtml(state.product.name || "—")}</td>
+                </tr>
+                <tr>
+                    <td>Category</td>
+                    <td>${escapeHtml(state.product.category || "—")}</td>
+                </tr>
+                <tr>
+                    <td>Intended Use</td>
+                    <td>${escapeHtml(state.product.intendedUse || "—")}</td>
+                </tr>
+                <tr>
+                    <td>Site of Action</td>
+                    <td>${escapeHtml(state.product.targetSite || "—")}</td>
+                </tr>
+            </table>
+
+            <h2>Two Constituents</h2>
+
+            <table>
+                <tr>
+                    <th>Role</th>
+                    <th>Type</th>
+                    <th>Name</th>
+                    <th>PMOA Score</th>
+                </tr>
+                <tr>
+                    <td>A</td>
+                    <td>${escapeHtml(state.constituents[0].type)}</td>
+                    <td>${escapeHtml(state.constituents[0].name)}</td>
+                    <td>${a.toFixed(2)}</td>
+                </tr>
+                <tr>
+                    <td>B</td>
+                    <td>${escapeHtml(state.constituents[1].type)}</td>
+                    <td>${escapeHtml(state.constituents[1].name)}</td>
+                    <td>${b.toFixed(2)}</td>
+                </tr>
+            </table>
+
+            <h2>Primary Contributor</h2>
+
+            <p>
+                ${
+                    a>b
+                    ? escapeHtml(state.constituents[0].name)
+                    : b>a
+                        ? escapeHtml(state.constituents[1].name)
+                        : "Equal contribution"
+                }
+            </p>
+
+        </div>
+
+
+        <!-- PAGE 2 -->
+
+        <div class="report-page">
+
+            <div class="report-header">
+                <h1>C1–C5 PMOA Matrix & Assessment</h1>
+            </div>
+
+            <table>
+
+                <tr>
+                    <th>Criterion</th>
+                    <th>Weight</th>
+                    <th>Constituent A Score</th>
+                    <th>A Weighted</th>
+                    <th>Constituent B Score</th>
+                    <th>B Weighted</th>
+                </tr>
+
+                ${criterionRows}
+
+            </table>
+
+            <h2>Formula</h2>
+
+            <div class="report-formula">
+                PMOA Score =
+                (C1 × 0.30) +
+                (C2 × 0.25) +
+                (C3 × 0.15) +
+                (C4 × 0.10) +
+                (C5 × 0.20)
+            </div>
+
+            <p>
+                Weighted PMOA Score =
+                Σ(criterion score × criterion weight) /
+                Σ(criterion weights).
+                Because the default weights sum to 1.00,
+                the denominator is equal to 1.00.
+            </p>
+
+            <h2>C1–C5 Definitions</h2>
+
+            <table>
+
+                <tr>
+                    <th>Criterion</th>
+                    <th>Definition</th>
+                    <th>Score 1</th>
+                    <th>Score 3</th>
+                    <th>Score 5</th>
+                </tr>
+
+                <tr>
+                    <td>C1</td>
+                    <td>Mechanism-of-Action Strength</td>
+                    <td>Minimal / indirect</td>
+                    <td>Meaningful</td>
+                    <td>Direct / dominant</td>
+                </tr>
+
+                <tr>
+                    <td>C2</td>
+                    <td>Therapeutic Contribution</td>
+                    <td>Negligible</td>
+                    <td>Material / shared</td>
+                    <td>Dominant</td>
+                </tr>
+
+                <tr>
+                    <td>C3</td>
+                    <td>Duration of Therapeutic Action</td>
+                    <td>Transient</td>
+                    <td>Intermediate</td>
+                    <td>Prolonged / decisive</td>
+                </tr>
+
+                <tr>
+                    <td>C4</td>
+                    <td>Site of Action</td>
+                    <td>No meaningful specificity</td>
+                    <td>Relevant site</td>
+                    <td>Dominant / site-specific</td>
+                </tr>
+
+                <tr>
+                    <td>C5</td>
+                    <td>Risk Contribution</td>
+                    <td>Minimal</td>
+                    <td>Moderate / material</td>
+                    <td>Critical / high</td>
+                </tr>
+
+            </table>
+
+            <h2>Interpretation</h2>
+
+            <p>
+                0–0.99 = Not meaningful / minimal;
+                1.00–1.99 = Low;
+                2.00–2.99 = Moderate;
+                3.00–3.99 = High;
+                4.00–5.00 = Dominant / critical.
+            </p>
+
+            <p style="margin-top:10px">
+                C5 is an integrated regulatory-risk dimension and should
+                not be interpreted as a standalone PMOA criterion.
+            </p>
+
+        </div>
+
+
+        <!-- PAGE 3 -->
+
+        <div class="report-page">
+
+            <div class="report-header">
+                <h1>M0–M6 Documentation & Regulatory Indices</h1>
+            </div>
+
+            <table>
+
+                <tr>
+                    <th>Module</th>
+                    <th>Description</th>
+                    <th>Status</th>
+                    <th>File</th>
+                </tr>
+
+                ${moduleRows}
+
+            </table>
+
+            <h2>Documentation Metrics</h2>
+
+            <div class="report-kpis">
+
+                <div class="report-kpi">
+                    <small>Module Coverage</small>
+                    <strong>${Math.round(state.metrics.moduleCoverage)}%</strong>
+                </div>
+
+                <div class="report-kpi">
+                    <small>Evidence Coverage</small>
+                    <strong>${Math.round(state.metrics.evidenceCoverage)}%</strong>
+                </div>
+
+                <div class="report-kpi">
+                    <small>Documentation Readiness</small>
+                    <strong>${Math.round(state.metrics.documentationReadiness)}%</strong>
+                </div>
+
+                <div class="report-kpi">
+                    <small>PMOA Evidence</small>
+                    <strong>${Math.round(state.metrics.pmoaEvidence)}%</strong>
+                </div>
+
+            </div>
+
+            <h2>Regulatory Complexity Index</h2>
+
+            <div class="report-formula">
+                RCI =
+                0.25E +
+                0.20J +
+                0.20C +
+                0.15S +
+                0.20M
+            </div>
+
+            <p>
+                E = evidence completeness;
+                J = justification completeness;
+                C = C1–C5 scoring consistency;
+                S = source quality;
+                M = module coverage.
+            </p>
+
+            <h2>Submission Clarity Index</h2>
+
+            <div class="report-formula">
+                PCI =
+                0.20P +
+                0.20K +
+                0.20A +
+                0.20D +
+                0.20G
+            </div>
+
+            <p>
+                P = product identity completeness;
+                K = constituent completeness;
+                A = PMOA assessment completeness;
+                D = documentation completeness;
+                G = global pathway and lifecycle readiness.
+            </p>
+
+            <h2>PMOA Confidence Index</h2>
+
+            <div class="report-formula">
+                PMOA-CI =
+                0.40(Evidence Completeness) +
+                0.30(Score Consistency) +
+                0.30(Assessment Completeness)
+            </div>
+
+            <p>
+                These indices are conceptual PA-ITD prototype heuristics
+                and are not validated regulatory scoring systems.
+            </p>
+
+        </div>
+
+
+        <!-- PAGE 4 -->
+
+        <div class="report-page">
+
+            <div class="report-header">
+                <h1>Digital Regulatory Twin Results</h1>
+            </div>
+
+            <div class="report-kpis">
+
+                <div class="report-kpi">
+                    <small>Mean</small>
+                    <strong>${Math.round(state.twin.mean)} days</strong>
+                </div>
+
+                <div class="report-kpi">
+                    <small>Median</small>
+                    <strong>${Math.round(state.twin.median)} days</strong>
+                </div>
+
+                <div class="report-kpi">
+                    <small>P90</small>
+                    <strong>${Math.round(state.twin.p90)} days</strong>
+                </div>
+
+                <div class="report-kpi">
+                    <small>Signal</small>
+                    <strong>${escapeHtml(state.twin.signal)}</strong>
+                </div>
+
+            </div>
+
+            <h2>Global Pathway Scenario Analysis</h2>
+
+            <table>
+
+                <tr>
+                    <th>Jurisdiction</th>
+                    <th>Conceptual Baseline</th>
+                    <th>Simulated Median</th>
+                    <th>Signal</th>
+                </tr>
+
+                ${pathwayRows}
+
+            </table>
+
+            <h2>Digital Twin Architecture</h2>
+
+            <p>
+                The conceptual twin consists of:
+                data acquisition and harmonization,
+                evidence integration,
+                PMOA scoring,
+                regulatory risk analysis,
+                scenario simulation,
+                global pathway comparison and
+                lifecycle feedback.
+            </p>
+
+            <h2>Simulation Method</h2>
+
+            <p>
+                The prototype uses a deterministic seeded Monte Carlo
+                simulation to demonstrate scenario variation.
+                The number of iterations is configurable in the interface.
+            </p>
+
+            <div class="report-formula">
+                Simulated Timeline =
+                Baseline × Complexity/Evidence Adjustment + Scenario Noise
+            </div>
+
+            <p>
+                The output is a decision-support demonstration and does
+                not constitute an actual regulatory approval-time prediction.
+            </p>
+
+        </div>
+
+
+        <!-- PAGE 5 -->
+
+        <div class="report-page">
+
+            <div class="report-header">
+                <h1>Integrated Regulatory Assessment</h1>
+            </div>
+
+            <h2>Final Results</h2>
+
+            <table>
+
+                <tr>
+                    <th>Indicator</th>
+                    <th>Result</th>
+                </tr>
+
+                <tr>
+                    <td>PMOA Classification</td>
+                    <td>${classification}</td>
+                </tr>
+
+                <tr>
+                    <td>PMOA Confidence Index</td>
+                    <td>${Math.round(state.metrics.pmoaConfidence)}%</td>
+                </tr>
+
+                <tr>
+                    <td>Regulatory Complexity Index</td>
+                    <td>${Math.round(state.metrics.rci)}</td>
+                </tr>
+
+                <tr>
+                    <td>Submission Clarity Index</td>
+                    <td>${Math.round(state.metrics.pci)}</td>
+                </tr>
+
+                <tr>
+                    <td>Module Coverage</td>
+                    <td>${Math.round(state.metrics.moduleCoverage)}%</td>
+                </tr>
+
+                <tr>
+                    <td>Digital Twin Median</td>
+                    <td>${Math.round(state.twin.median)} days</td>
+                </tr>
+
+                <tr>
+                    <td>Digital Twin P90</td>
+                    <td>${Math.round(state.twin.p90)} days</td>
+                </tr>
+
+            </table>
+
+            <h2>Recommendations</h2>
+
+            <ul style="font-size:11px;line-height:1.8;padding-left:20px">
+
+                <li>
+                    Complete missing M0–M6 documentation where required.
+                </li>
+
+                <li>
+                    Strengthen evidence supporting constituent-specific
+                    C1–C5 scoring.
+                </li>
+
+                <li>
+                    Review high-risk or high-complexity dimensions before
+                    regulatory submission planning.
+                </li>
+
+                <li>
+                    Use Digital Twin outputs for scenario exploration rather
+                    than as validated regulatory predictions.
+                </li>
+
+            </ul>
+
+            <h2>Methodology & Disclaimer</h2>
+
+            <p>
+                PA-ITD is presented as a conceptual regulatory decision-support
+                framework. RCI, PCI, PMOA-CI and Digital Regulatory Twin
+                outputs generated by this prototype are proposed analytical
+                constructs and require independent validation before any
+                regulatory, clinical or commercial decision.
+            </p>
+
+            <p style="margin-top:12px">
+                Uploaded PDFs are treated as evidence/documentation inputs.
+                File presence and metadata are used by this standalone
+                prototype for documentation coverage calculations.
+            </p>
+
+            <h2>Audit Information</h2>
+
+            <p>
+                Session: PA-ITD prototype<br>
+                Generated: ${escapeHtml(date)}<br>
+                User: ${escapeHtml(state.email || "—")}
+            </p>
+
+            <div style="
+                margin-top:30px;
+                padding:15px;
+                background:#f3f6fa;
+                border:1px solid #d8dee8;
+                font-size:10px;
+            ">
+                END OF PA-ITD INTEGRATED REPORT
+            </div>
+
+        </div>
+
+    `;
+
+}
+
+
+/* ---------------------------------------------------------
+   PDF / PRINT
+--------------------------------------------------------- */
+
+function downloadPDF(){
+
+    buildReport();
+
+    navigate("report");
+
+    setTimeout(function(){
+
+        window.print();
+
+    },300);
+
+}
+
+
+$("downloadPdfBtn").addEventListener(
+    "click",
+    downloadPDF
+);
+
+$("reportDownloadBtn").addEventListener(
+    "click",
+    downloadPDF
+);
+
+
+/* ---------------------------------------------------------
+   DONE
+--------------------------------------------------------- */
+
+$("doneBtn").addEventListener("click",function(){
+
+    buildReport();
+
+    $("app").style.display="none";
+
+    $("thankYouPage").style.display="flex";
+
+});
+
+
+$("backWelcomeBtn").addEventListener("click",function(){
+
+    $("thankYouPage").style.display="none";
+
+    $("app").style.display="none";
+
+    $("welcomePage").style.display="block";
+
+    /* Reset the session for a new assessment */
+
+    state.email="";
+
+    state.product={
+        name:"",
+        category:"",
+        intendedUse:"",
+        targetSite:""
+    };
+
+    state.constituents=[
+        {
+            type:"",
+            name:"",
+            scores:{
+                C1:0,
+                C2:0,
+                C3:0,
+                C4:0,
+                C5:0
+            },
+            evidence:""
+        },
+        {
+            type:"",
+            name:"",
+            scores:{
+                C1:0,
+                C2:0,
+                C3:0,
+                C4:0,
+                C5:0
+            },
+            evidence:""
+        }
+    ];
+
+    Object.keys(state.modules).forEach(function(k){
+
+        state.modules[k]=null;
+
+    });
+
+    state.metrics={
+        moduleCoverage:0,
+        evidenceCoverage:0,
+        documentationReadiness:0,
+        pmoaEvidence:0,
+        pmoaA:0,
+        pmoaB:0,
+        pmoaConfidence:0,
+        rci:0,
+        pci:0
+    };
+
+    state.twin={
+        executed:false,
+        mean:0,
+        median:0,
+        p90:0,
+        signal:"—",
+        pathways:[]
+    };
+
+    [
+        "productName",
+        "intendedUse",
+        "targetSite",
+        "constNameA",
+        "constNameB",
+        "evidenceA",
+        "evidenceB"
+    ].forEach(function(id){
+
+        setValue(id,"");
+
+    });
+
+    setValue("productCategory","");
+    setValue("constTypeA","");
+    setValue("constTypeB","");
+
+    setText(
+        "constituentStatus",
+        "Please select both constituents."
+    );
+
+    const status =
+        $("constituentStatus");
+
+    if(status){
+
+        status.classList.remove("good");
+        status.classList.add("warn");
+
+    }
+
+    navigate("setup");
+
+});
+
+
+/* ---------------------------------------------------------
+   SIDEBAR
+--------------------------------------------------------- */
+
+document.querySelectorAll(".side-menu button").forEach(function(btn){
+
+    btn.addEventListener("click",function(){
+
+        const page =
+            btn.dataset.page;
+
+        /*
+           Prevent jumping into stages that require
+           previous workflow completion.
+        */
+
+        if(page === "matrix"){
+
+            if(!constituentsValid()){
+
+                navigate("setup");
+
+                return;
+
+            }
+
+        }
+
+        if(page === "assessment"){
+
+            if(!constituentsValid()){
+
+                navigate("setup");
+
+                return;
+
+            }
+
+            renderAssessment();
+
+        }
+
+        if(page === "modules"){
+
+            renderModules();
+
+        }
+
+        if(page === "dashboard"){
+
+            calculateAssessmentMetrics();
+            renderAssessmentDashboard();
+
+        }
+
+        if(page === "integrated"){
+
+            if(!state.twin.executed){
+
+                alert(
+                    "Complete the Digital Regulatory Twin before opening the integrated dashboard."
+                );
+
+                return;
+
+            }
+
+            renderIntegratedDashboard();
+
+        }
+
+        if(page === "report"){
+
+            buildReport();
+
+        }
+
+        navigate(page);
+
+    });
+
+});
+
+
+/* ---------------------------------------------------------
+   LIVE PRODUCT FIELD LISTENERS
+--------------------------------------------------------- */
+
+[
+    "productName",
+    "productCategory",
+    "intendedUse",
+    "targetSite",
+    "constTypeA",
+    "constNameA",
+    "constTypeB",
+    "constNameB"
+].forEach(function(id){
+
+    const el =
+        $(id);
+
+    if(el){
+
+        el.addEventListener(
+            "input",
+            function(){
+
+                readSetup();
+
+            }
+        );
+
+        el.addEventListener(
+            "change",
+            function(){
+
+                readSetup();
+
+            }
+        );
+
+    }
+
+});
+
+
+/* ---------------------------------------------------------
+   INITIALIZATION
+--------------------------------------------------------- */
+
+renderAssessment();
+renderModules();
+updateLivePMOA();
+
+setText(
+    "pmoaClassification",
+    "Not Assessed"
+);
+
+setText(
+    "pmoaConfidence",
+    "0%"
+);
+
+setText(
+    "rciValue",
+    "0"
+);
+
+setText(
+    "pciValue",
+    "0"
+);
+
+})();
+
+</script>
+
+</body>
+</html>

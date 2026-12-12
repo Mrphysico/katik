@@ -1,0 +1,160 @@
+/* =========================================================
+   PADE A4 Report Preview & Print Styles
+   Copyright (c) 2026 Atharva Joshi. All Rights Reserved.
+========================================================= */
+
+.report-page {
+    background: #ffffff;
+    color: #172033;
+    width: 210mm;
+    min-height: 297mm;
+    padding: 16mm;
+    margin: 20px auto;
+    box-shadow: 0 10px 50px rgba(0, 0, 0, 0.3);
+    page-break-after: always;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.report-body {
+    flex: 1;
+}
+
+.report-page h1 {
+    font-size: 24px;
+    margin-bottom: 6px;
+}
+
+.report-page h2 {
+    font-size: 16px;
+    margin: 16px 0 8px;
+}
+
+.report-page p {
+    line-height: 1.5;
+    font-size: 11px;
+}
+
+.report-page table {
+    min-width: 0;
+    color: #172033;
+    font-size: 9px;
+}
+
+.report-page th,
+.report-page td {
+    color: #172033;
+    border: 1px solid #d8dee8;
+    padding: 6px;
+    font-size: 9px;
+    background: transparent;
+}
+
+.report-header {
+    border-bottom: 3px solid #506dff;
+    padding-bottom: 10px;
+    margin-bottom: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.report-brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.report-meta {
+    text-align: right;
+    font-size: 9px;
+    color: #4b5870;
+    line-height: 1.45;
+}
+
+.report-kpis {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+}
+
+.report-kpi {
+    border: 1px solid #d8dee8;
+    padding: 10px;
+}
+
+.report-kpi strong {
+    display: block;
+    font-size: 16px;
+}
+
+.report-formula {
+    background: #f3f6fa;
+    border: 1px solid #d8dee8;
+    padding: 10px;
+    margin: 8px 0;
+    font-family: Consolas, monospace;
+    font-size: 9px;
+}
+
+.report-footer {
+    margin-top: 18px;
+    padding-top: 8px;
+    border-top: 1px solid #d8dee8;
+    font-size: 8.5px;
+    color: #4b5870;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 10px;
+}
+
+@media (max-width: 650px) {
+    .report-page {
+        width: 100%;
+        min-height: auto;
+        padding: 16px;
+    }
+
+    .report-kpis {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media print {
+    body {
+        background: white !important;
+        color: #172033 !important;
+    }
+
+    body * {
+        visibility: hidden;
+    }
+
+    #reportPrintArea,
+    #reportPrintArea * {
+        visibility: visible;
+    }
+
+    #reportPrintArea {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+    }
+
+    .report-page {
+        margin: 0;
+        box-shadow: none;
+        width: 210mm;
+        min-height: 297mm;
+        page-break-after: always;
+    }
+
+    @page {
+        size: A4;
+        margin: 0;
+    }
+}

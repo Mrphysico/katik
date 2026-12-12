@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="PADE Logo Emblem">
+  <defs>
+    <linearGradient id="padeFavGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#5b8cff" />
+      <stop offset="55%" stop-color="#36d6ff" />
+      <stop offset="100%" stop-color="#9a6cff" />
+    </linearGradient>
+    <linearGradient id="padeFavBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0a1628" />
+      <stop offset="100%" stop-color="#132642" />
+    </linearGradient>
+  </defs>
+  <rect x="3" y="3" width="58" height="58" rx="16" fill="url(#padeFavBg)" stroke="url(#padeFavGrad)" stroke-width="2.5" />
+  <path d="M21 47V17h13.5c7.2 0 12 4.3 12 10.6 0 6.4-4.8 10.8-12 10.8H27.5V47H21z" fill="none" stroke="url(#padeFavGrad)" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round" />
+  <path d="M27.5 23.2h6.8c3.6 0 5.9 1.9 5.9 4.4s-2.3 4.6-5.9 4.6h-6.8v-9z" fill="url(#padeFavGrad)" fill-opacity="0.22" />
+  <circle cx="21" cy="17" r="3.2" fill="#36d6ff" />
+  <circle cx="44" cy="27.6" r="3.2" fill="#9a6cff" />
+  <circle cx="21" cy="47" r="3.2" fill="#5b8cff" />
+</svg>
