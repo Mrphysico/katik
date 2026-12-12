@@ -352,16 +352,156 @@ export const MODULE_APPROVAL_STATUSES = Object.freeze([
     'Rejected'
 ]);
 
+export const M0_CHECKLIST = Object.freeze([
+    {
+        id: '0.1',
+        key: '0.1',
+        title: 'Product Identification',
+        label: 'Product Identification',
+        description: 'Core combination product name, internal identifier, description, dosage form, and baseline version.',
+        module: 'M0',
+        required: true
+    },
+    {
+        id: '0.2',
+        key: '0.2',
+        title: 'Intended Use and Indication',
+        label: 'Intended Use and Indication',
+        description: 'Documented clinical indication, target patient population, route of administration, and site of action.',
+        module: 'M0',
+        required: true
+    },
+    {
+        id: '0.3',
+        key: '0.3',
+        title: 'Product Composition',
+        label: 'Product Composition',
+        description: 'Qualitative and quantitative composition, delivery configuration, and integrated packaging format.',
+        module: 'M0',
+        required: true
+    },
+    {
+        id: '0.4',
+        key: '0.4',
+        title: 'Constituent-Component Identification',
+        label: 'Constituent-Component Identification',
+        description: 'Characterization of all drug, biologic, and medical-device constituent components, CQAs, and roles.',
+        module: 'M0',
+        required: true
+    },
+    {
+        id: '0.5',
+        key: '0.5',
+        title: 'Combination Product Classification',
+        label: 'Combination Product Classification',
+        description: 'Formal classification rationale (single-entity, co-packaged, or cross-labeled combination product).',
+        module: 'M0',
+        required: true
+    },
+    {
+        id: '0.6',
+        key: '0.6',
+        title: 'Regulatory Jurisdiction Assessment',
+        label: 'Regulatory Jurisdiction Assessment',
+        description: 'Jurisdictional applicability evaluation across USFDA, EMA, CDSCO, and other target regulatory authorities.',
+        module: 'M0',
+        required: true
+    },
+    {
+        id: '0.7',
+        key: '0.7',
+        title: 'Lead FDA Center Assessment',
+        label: 'Lead FDA Center Assessment',
+        description: 'Center assignment analysis (CDER, CBER, CDRH) and Request for Designation (RFD/Pre-RFD) rationale.',
+        module: 'M0',
+        required: true
+    },
+    {
+        id: '0.8',
+        key: '0.8',
+        title: 'PMOA Assessment',
+        label: 'PMOA Assessment',
+        description: 'Primary Mode of Action evaluation separating therapeutic contribution (C1–C4) from risk profile (C5).',
+        module: 'M0',
+        required: true
+    },
+    {
+        id: '0.9',
+        key: '0.9',
+        title: 'PMOA Evidence Mapping',
+        label: 'PMOA Evidence Mapping',
+        description: 'Source-to-criterion traceability linking scientific reports, references, and page citations to PMOA scores.',
+        module: 'M0',
+        required: true
+    },
+    {
+        id: '0.10',
+        key: '0.10',
+        title: 'Regulatory Pathway Assessment',
+        label: 'Regulatory Pathway Assessment',
+        description: 'Primary and secondary marketing pathway evaluation (NDA, BLA, PMA, 510(k), MAA) and inter-center consults.',
+        module: 'M0',
+        required: true
+    },
+    {
+        id: '0.11',
+        key: '0.11',
+        title: 'Regulatory Designation Assessment',
+        label: 'Regulatory Designation Assessment',
+        description: 'Eligibility review for expedited or special regulatory designations (Breakthrough, Orphan, Fast Track, Priority).',
+        module: 'M0',
+        required: true
+    },
+    {
+        id: '0.12',
+        key: '0.12',
+        title: 'Regulatory Complexity Assessment',
+        label: 'Regulatory Complexity Assessment',
+        description: 'Structured evaluation of cross-constituent technical, evidentiary, and multi-jurisdiction complexity factors.',
+        module: 'M0',
+        required: true
+    },
+    {
+        id: '0.13',
+        key: '0.13',
+        title: 'Regulatory Gap Analysis',
+        label: 'Regulatory Gap Analysis',
+        description: 'Identification of missing, incomplete, or inconsistent preclinical, clinical, CMC, or device evidence.',
+        module: 'M0',
+        required: true
+    },
+    {
+        id: '0.14',
+        key: '0.14',
+        title: 'Regulatory Intelligence Database',
+        label: 'Regulatory Intelligence Database',
+        description: 'Precedent combination product approvals, RFD decisions, guidance benchmarks, and predicate log.',
+        module: 'M0',
+        required: true
+    },
+    {
+        id: '0.15',
+        key: '0.15',
+        title: 'Regulatory Evidence Readiness Assessment',
+        label: 'Regulatory Evidence Readiness Assessment',
+        description: 'Consolidated M0 dossier readiness sign-off confirming evidence completeness prior to downstream submission work.',
+        module: 'M0',
+        required: true
+    }
+]);
+
+export const LEGACY_M0_CHECKLIST_MAP = Object.freeze({
+    'M0-1': '0.1',
+    'M0-2': '0.4',
+    'M0-3': '0.8'
+});
+
 export const MODULE_INFO = Object.freeze({
     M0: {
         code: 'M0',
-        title: 'Product Identification & PMOA',
-        summary: 'Product details, constituent identity, intended use, PMOA rationale.',
-        checklist: [
-            { key: 'M0-1', label: 'Product Identity & Intended Use Summary', required: true },
-            { key: 'M0-2', label: 'Constituent Characterization & Role Rationale', required: true },
-            { key: 'M0-3', label: 'AW-PMOA Classification & Scoring Justification', required: true }
-        ]
+        title: 'Regulatory Intelligence & Product Characterization',
+        summary: 'Product characterization, PMOA assessment, regulatory pathway and evidence readiness.',
+        checklist: M0_CHECKLIST
     },
     M1: {
         code: 'M1',

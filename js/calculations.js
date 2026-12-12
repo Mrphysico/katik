@@ -411,7 +411,8 @@ export function computeConstituentCompleteness(constituents) {
  * active evidence status === "Accepted". Completed, Pending, Rejected, and Missing
  * counts are tracked separately.
  */
-export function computeModuleChecklistStatus(moduleCode, evidenceItems = []) {
+export function computeModuleChecklistStatus(moduleCode, evidenceItems = [], options = {}) {
+    const requireReviewApproval = options.requireReviewApproval !== false;
     const def = MODULE_INFO[moduleCode];
     const checklist = def?.checklist || [];
     const activeItems = (evidenceItems || []).filter(
@@ -432,9 +433,14 @@ export function computeModuleChecklistStatus(moduleCode, evidenceItems = []) {
         let activeEvidence = null;
 
         if (matches.length > 0) {
-            const accepted = matches.find((e) => e.status === 'Accepted');
+            const accepted = requireReviewApproval
+                ? matches.find((e) => e.status === 'Accepted')
+                : matches.find((e) => e.status === 'Accepted' || e.status === 'Uploaded');
             const pending = matches.find((e) =>
-                ['Uploaded', 'Under review', 'Requires revision'].includes(e.status)
+                (requireReviewApproval
+                    ? ['Uploaded', 'Under review', 'Requires revision']
+                    : ['Under review', 'Requires revision']
+                ).includes(e.status)
             );
             const rejected = matches.find((e) => e.status === 'Rejected');
 
@@ -460,6 +466,7 @@ export function computeModuleChecklistStatus(moduleCode, evidenceItems = []) {
         return {
             key: req.key,
             label: req.label,
+            description: req.description || '',
             required: req.required,
             bucket,
             evidenceCode: activeEvidence?.evidenceCode || null,
@@ -467,6 +474,7 @@ export function computeModuleChecklistStatus(moduleCode, evidenceItems = []) {
         };
     });
 
+    const missingKeys = itemStates.filter((i) => i.bucket === 'missing').map((i) => i.key);
     const totalRequired = checklist.length;
     const completenessPct = totalRequired ? (completedCount / totalRequired) * 100 : 0;
     const submissionPct = totalRequired ? ((completedCount + pendingCount) / totalRequired) * 100 : 0;
@@ -487,6 +495,7 @@ export function computeModuleChecklistStatus(moduleCode, evidenceItems = []) {
         pendingCount,
         rejectedCount,
         missingCount,
+        missingKeys,
         supplementalCount,
         completenessPct,
         submissionPct,
@@ -994,6 +1003,7 @@ function buildExplanations(ctx) {
         formula: 'Checklist Completion (%) = (Accepted Required Checklist Items / Total Required Checklist Items) × 100',
         inputs: [
             { label: 'Completed (Accepted)', value: `${ctx.docMetrics.moduleSummary.totalCompleted} / ${ctx.docMetrics.moduleSummary.totalRequired}` },
+            { label: 'M0 Regulatory Intelligence', value: `${ctx.docMetrics.moduleSummary.byModule.M0?.completedCount || 0} / ${ctx.docMetrics.moduleSummary.byModule.M0?.totalRequired || 15}` },
             { label: 'Pending Review / Revision', value: `${ctx.docMetrics.moduleSummary.totalPending}` },
             { label: 'Rejected', value: `${ctx.docMetrics.moduleSummary.totalRejected}` },
             { label: 'Missing (Not Uploaded)', value: `${ctx.docMetrics.moduleSummary.totalMissing}` }
@@ -1005,7 +1015,12 @@ function buildExplanations(ctx) {
         output: `${Math.round(ctx.docMetrics.moduleCoverage)}%`,
         missingData:
             ctx.docMetrics.moduleSummary.totalMissing > 0
-                ? [`${ctx.docMetrics.moduleSummary.totalMissing} required document(s) missing across M0–M6`]
+                ? [
+                      `${ctx.docMetrics.moduleSummary.totalMissing} required document(s) missing across M0–M6`,
+                      ...(ctx.docMetrics.moduleSummary.byModule.M0?.missingKeys?.length
+                          ? [`M0 missing IDs: ${ctx.docMetrics.moduleSummary.byModule.M0.missingKeys.join(', ')}`]
+                          : [])
+                  ]
                 : [],
         methodologyVersion: METHODOLOGY_VERSION,
         disclaimer: APP_META.methodologyDisclaimer
@@ -1141,7 +1156,7 @@ export function analyzeEvidenceHarmonization(inputState, computedResults) {
     });
 
     // 4. Consistency & Source Reliability (0–100)
-    const totalReq = computedResults?.moduleSummary?.totalRequired || 22;
+    const totalReq = computedResults?.moduleSummary?.totalRequired || 34;
     const missingRatio = clamp((computedResults?.moduleSummary?.totalMissing || 0) / totalReq, 0, 1);
     const hasAnyInput = activeEvidence.length > 0 || (computedResults?.primaryScore ?? null) !== null;
 

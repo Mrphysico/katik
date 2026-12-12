@@ -106,8 +106,8 @@ describe('Stage 4 — Auth Validation, Export/Import, Backup & Dual PDF Reports'
         state.evidenceItems.push({
             evidenceCode: 'EVD-M0-001',
             moduleCode: 'M0',
-            checklistItemKey: 'M0-1',
-            documentTitle: 'Identity Summary',
+            checklistItemKey: '0.1',
+            documentTitle: 'Product Identification',
             documentType: 'Study report',
             classification: 'Regulatory correspondence',
             version: '1.0',

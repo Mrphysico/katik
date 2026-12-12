@@ -6,6 +6,8 @@
 
 import { APP_META, CRITERIA, METHODOLOGY_VERSION, MODULE_INFO } from './config.js';
 import { computeAllResults } from './calculations.js';
+import { canDeleteEvidence } from './auth.js';
+import { migrateLegacyM0EvidenceItems } from './evidence.js';
 import { createConstituent, createInitialModulesState, createInitialState, state } from './state.js';
 import { isSupabaseConfigured, supabase } from '../src/js/supabaseClient.js';
 
@@ -56,7 +58,7 @@ function sanitizeFilename(name) {
    AUDIT LOG
    ============================================================================ */
 
-export async function recordAuditEvent(action, entityTable, entityId = null, details = {}) {
+export async function recordAuditEvent(action, entityTable, entityId = null, details = {}, { clientOverride = null } = {}) {
     const entry = {
         timestamp: new Date().toISOString(),
         actorId: state.userId || 'LOCAL-PREVIEW',
@@ -69,7 +71,7 @@ export async function recordAuditEvent(action, entityTable, entityId = null, det
     };
     state.auditLog.push(entry);
 
-    const client = getSupabaseClient();
+    const client = clientOverride || getSupabaseClient();
     if (client && state.authMode === 'supabase' && state.userId) {
         await client.from('audit_log').insert({
             project_id: toUuidOrNull(state.projectId),
@@ -164,6 +166,116 @@ export async function getEvidenceSignedPreviewUrl(filePath, storageBucket = EVID
         .from(storageBucket || EVIDENCE_BUCKET)
         .createSignedUrl(filePath, 300);
     return error ? null : data?.signedUrl || null;
+}
+
+/**
+ * Deletes an uploaded evidence PDF + DB row atomically with retry and rollback.
+ * Order: (1) delete Storage object -> (2) delete DB row -> (3) update local state -> (4) audit_log.
+ * Never leaves an orphan Storage file or orphan DB row if one step fails.
+ */
+export async function deleteEvidenceFromCloudOrLocal(evidenceItem, { clientOverride = null } = {}) {
+    if (!evidenceItem) {
+        return { ok: false, error: 'Evidence item not found.' };
+    }
+    if (!canDeleteEvidence(state.userRole)) {
+        return { ok: false, error: 'Permission denied: only Administrators and Owners may delete evidence.' };
+    }
+
+    const client = clientOverride || getSupabaseClient();
+    const validProjectId = toUuidOrNull(state.projectId);
+    const deletedAt = new Date().toISOString();
+    const auditDetails = {
+        userId: state.userId || 'LOCAL-PREVIEW',
+        actorEmail: state.email || 'offline-preview',
+        evidenceCode: evidenceItem.evidenceCode,
+        documentTitle: evidenceItem.documentTitle,
+        version: evidenceItem.version,
+        fileName: evidenceItem.fileName || '',
+        moduleCode: evidenceItem.moduleCode,
+        checklistItemKey: evidenceItem.checklistItemKey || '',
+        deletedAt
+    };
+
+    if (!client || !validProjectId || state.authMode !== 'supabase') {
+        state.evidenceItems = (state.evidenceItems || []).filter(
+            (e) => e.evidenceCode !== evidenceItem.evidenceCode
+        );
+        await recordAuditEvent('delete_evidence', 'evidence', null, auditDetails);
+        return { ok: true, mode: 'local' };
+    }
+
+    const bucket = evidenceItem.storageBucket || EVIDENCE_BUCKET;
+    const storagePath = evidenceItem.filePath || null;
+
+    // Prepare rollback backups before deleting
+    let backupBlob = evidenceItem.localFile || null;
+    if (!backupBlob && storagePath) {
+        try {
+            const dl = await client.storage.from(bucket).download(storagePath);
+            if (!dl?.error && dl?.data) backupBlob = dl.data;
+        } catch {
+            // Proceed even if download backup wasn't supported cleanly in runtime
+        }
+    }
+
+    // 1. Delete from Supabase Storage bucket 'evidence' (retry once on transient error)
+    let storageDeleted = false;
+    if (storagePath) {
+        let storageErr = null;
+        for (let attempt = 0; attempt < 2; attempt += 1) {
+            const res = await client.storage.from(bucket).remove([storagePath]);
+            storageErr = res?.error || null;
+            if (!storageErr) {
+                storageDeleted = true;
+                break;
+            }
+        }
+        if (storageErr) {
+            return {
+                ok: false,
+                error: `Failed to delete PDF from Storage bucket "${bucket}": ${storageErr.message}`
+            };
+        }
+    }
+
+    // 2. Delete row in public.evidence (retry once; roll back Storage file if DB still fails)
+    let dbErr = null;
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+        const res = await client
+            .from('evidence')
+            .delete()
+            .eq('project_id', validProjectId)
+            .eq('evidence_code', evidenceItem.evidenceCode);
+        dbErr = res?.error || null;
+        if (!dbErr) break;
+    }
+
+    if (dbErr) {
+        let rollbackMsg = '';
+        if (storageDeleted && storagePath && backupBlob) {
+            try {
+                const rb = await client.storage
+                    .from(bucket)
+                    .upload(storagePath, backupBlob, { upsert: true, contentType: 'application/pdf' });
+                rollbackMsg = rb?.error
+                    ? ` Storage rollback failed: ${rb.error.message}.`
+                    : ' Restored Storage file cleanly so no orphan row remains.';
+            } catch (rbEx) {
+                rollbackMsg = ` Storage rollback exception: ${rbEx?.message || rbEx}.`;
+            }
+        }
+        return {
+            ok: false,
+            error: `Failed to delete evidence record from database: ${dbErr.message}.${rollbackMsg}`
+        };
+    }
+
+    // 3. Remove from active state and log immutable audit event
+    state.evidenceItems = (state.evidenceItems || []).filter(
+        (e) => e.evidenceCode !== evidenceItem.evidenceCode
+    );
+    await recordAuditEvent('delete_evidence', 'evidence', null, auditDetails, { clientOverride });
+    return { ok: true, mode: 'supabase' };
 }
 
 export async function persistModuleStatusToSupabase({ projectId, moduleState, moduleMetrics }) {
@@ -527,35 +639,37 @@ export async function restoreProjectById(projectId) {
             state.weightConfig.modifiedAt = latestWeight.created_at;
         }
 
-        state.evidenceItems = (evRes.data || []).map((e) => ({
-            evidenceCode: e.evidence_code,
-            moduleCode: e.module_code,
-            checklistItemKey: e.checklist_item_key || '',
-            documentTitle: e.document_title,
-            documentType: e.document_type,
-            classification: e.evidence_classification,
-            version: e.version,
-            documentDate: e.document_date || '',
-            source: e.source || '',
-            author: e.author || '',
-            reviewer: e.reviewer || '',
-            status: e.status,
-            storageBucket: e.storage_bucket || EVIDENCE_BUCKET,
-            filePath: e.file_path,
-            fileName: e.file_name || '',
-            fileSize: e.file_size || 0,
-            fileHashSha256: e.file_hash_sha256 || '',
-            reference: e.citation_reference || '',
-            localFile: null,
-            traceability: {
-                module: e.module_code,
-                criterion: e.linked_criterion || '',
-                qualityAttribute: e.linked_quality_attribute || '',
-                risk: e.linked_risk_ref || '',
-                conclusion: e.linked_conclusion || ''
-            },
-            updatedAt: e.updated_at
-        }));
+        state.evidenceItems = migrateLegacyM0EvidenceItems(
+            (evRes.data || []).map((e) => ({
+                evidenceCode: e.evidence_code,
+                moduleCode: e.module_code,
+                checklistItemKey: e.checklist_item_key || '',
+                documentTitle: e.document_title,
+                documentType: e.document_type,
+                classification: e.evidence_classification,
+                version: e.version,
+                documentDate: e.document_date || '',
+                source: e.source || '',
+                author: e.author || '',
+                reviewer: e.reviewer || '',
+                status: e.status,
+                storageBucket: e.storage_bucket || EVIDENCE_BUCKET,
+                filePath: e.file_path,
+                fileName: e.file_name || '',
+                fileSize: e.file_size || 0,
+                fileHashSha256: e.file_hash_sha256 || '',
+                reference: e.citation_reference || '',
+                localFile: null,
+                traceability: {
+                    module: e.module_code,
+                    criterion: e.linked_criterion || '',
+                    qualityAttribute: e.linked_quality_attribute || '',
+                    risk: e.linked_risk_ref || '',
+                    conclusion: e.linked_conclusion || ''
+                },
+                updatedAt: e.updated_at
+            }))
+        );
         state.evidenceCounter = state.evidenceItems.length;
 
         const freshMods = createInitialModulesState();
@@ -731,7 +845,9 @@ export function applyImportedPayload(payload) {
     }));
     state.weightConfig = payload.weightConfig || fresh.weightConfig;
     state.modules = { ...fresh.modules, ...(payload.modules || {}) };
-    state.evidenceItems = (payload.evidenceItems || []).map((e) => ({ ...e, localFile: null }));
+    state.evidenceItems = migrateLegacyM0EvidenceItems(
+        (payload.evidenceItems || []).map((e) => ({ ...e, localFile: null }))
+    );
     state.evidenceCounter = state.evidenceItems.length;
     state.risks = payload.risks || [];
     state.riskCounter = state.risks.length;

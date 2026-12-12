@@ -712,3 +712,15 @@ export function closeCalculationModal() {
     }
     lastTriggerElement = null;
 }
+
+export function showToast(message, variant = 'good', durationMs = 4200) {
+    const host = $('toastRegion');
+    if (!host || !message) return;
+    const item = document.createElement('div');
+    item.className = `toast-item ${variant}`;
+    item.textContent = message;
+    host.appendChild(item);
+    setTimeout(() => {
+        item.remove();
+    }, durationMs);
+}

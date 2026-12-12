@@ -16,7 +16,7 @@ describe('Stage 4 — Digital Regulatory Twin (Data Acquisition, Harmonization, 
             {
                 evidenceCode: 'EVD-M0-001',
                 moduleCode: 'M0',
-                checklistItemKey: 'M0-1',
+                checklistItemKey: '0.1',
                 documentTitle: 'Doc One',
                 version: '1.0',
                 status: 'Accepted',
@@ -34,7 +34,7 @@ describe('Stage 4 — Digital Regulatory Twin (Data Acquisition, Harmonization, 
             {
                 evidenceCode: 'EVD-M0-003',
                 moduleCode: 'M0',
-                checklistItemKey: 'M0-1',
+                checklistItemKey: '0.1',
                 documentTitle: 'Doc One Conflict',
                 version: '1.1',
                 status: 'Rejected',
@@ -54,7 +54,7 @@ describe('Stage 4 — Digital Regulatory Twin (Data Acquisition, Harmonization, 
 
         const harm = analyzeEvidenceHarmonization(s, computed);
         expect(harm.duplicates.some((d) => d.includes('SHA-256'))).toBe(true);
-        expect(harm.conflicts.some((c) => c.includes('M0-1'))).toBe(true);
+        expect(harm.conflicts.some((c) => c.includes('0.1'))).toBe(true);
         expect(harm.conflicts.some((c) => c.includes('DrugA C1'))).toBe(true);
         expect(harm.evidenceConsistency).toBeLessThan(80);
     });

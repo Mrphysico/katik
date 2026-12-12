@@ -29,7 +29,7 @@ import {
 describe('Stage 3 — PA-ITD M0–M6 Modules & Evidence Management Engine', () => {
     it('defines all 7 M0–M6 modules per spec with required checklists and evidence taxonomies', () => {
         expect(Object.keys(MODULE_INFO)).toEqual(['M0', 'M1', 'M2', 'M3', 'M4', 'M5', 'M6']);
-        expect(MODULE_INFO.M0.title).toBe('Product Identification & PMOA');
+        expect(MODULE_INFO.M0.title).toBe('Regulatory Intelligence & Product Characterization');
         expect(MODULE_INFO.M3.title).toBe('Integrated Quality, Manufacturing & Interaction');
         expect(MODULE_INFO.M6.title).toBe('Lifecycle Regulatory Intelligence');
 
@@ -103,9 +103,9 @@ describe('Stage 3 — PA-ITD M0–M6 Modules & Evidence Management Engine', () =
         expect(m3.submissionPct).toBeCloseTo(50, 5); // (1 Accepted + 1 Pending)/4 = 50%
 
         const summary = computeAllModuleMetrics(evidenceItems);
-        expect(summary.totalRequired).toBe(22);
+        expect(summary.totalRequired).toBe(34);
         expect(summary.totalCompleted).toBe(1);
-        expect(summary.overallCompletenessPct).toBeCloseTo((1 / 22) * 100, 5);
+        expect(summary.overallCompletenessPct).toBeCloseTo((1 / 34) * 100, 5);
     });
 
     it('computes client-side SHA-256 hash matching Node crypto digest and supports metadata search & validation', async () => {
@@ -189,9 +189,9 @@ describe('Stage 3 — PA-ITD M0–M6 Modules & Evidence Management Engine', () =
             createEvidenceRecord({
                 file: null,
                 moduleCode: 'M0',
-                checklistItemKey: 'M0-1',
+                checklistItemKey: '0.1',
                 evidenceCode: 'EVD-M0-001',
-                documentTitle: 'Product Identity Summary',
+                documentTitle: 'Product Identification',
                 status: 'Uploaded',
                 fileHashSha256: 'abc123hash'
             })
@@ -208,7 +208,7 @@ describe('Stage 3 — PA-ITD M0–M6 Modules & Evidence Management Engine', () =
 
         expect(state.evidenceItems[0].status).toBe('Accepted');
         expect(state.evidenceItems[0].traceability.risk).toBe('R002');
-        expect(document.getElementById('moduleCoverage').textContent).toBe('5%'); // 1/22 = 4.54% -> 5%
+        expect(document.getElementById('moduleCoverage').textContent).toBe('3%'); // 1/34 = 2.94% -> 3%
 
         await openPdfPreview('EVD-M0-001');
         expect(document.getElementById('pdfPreviewModal').classList.contains('hidden')).toBe(false);

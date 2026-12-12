@@ -155,10 +155,13 @@ export function buildReport() {
         .map((code) => {
             const m = results.moduleSummary.byModule[code];
             const ms = state.modules[code];
+            const missingNote = m.missingKeys?.length
+                ? `<br><small>Missing IDs: ${escapeHtml(m.missingKeys.join(', '))}</small>`
+                : '';
             return `
                 <tr>
                     <td>${escapeHtml(code)}</td>
-                    <td>${escapeHtml(MODULE_INFO[code].title)}</td>
+                    <td>${escapeHtml(MODULE_INFO[code].title)}${missingNote}</td>
                     <td>${Math.round(m.completenessPct)}% (${m.completedCount}/${m.totalRequired})</td>
                     <td>P:${m.pendingCount} / R:${m.rejectedCount} / M:${m.missingCount}</td>
                     <td>${escapeHtml(ms?.approvalStatus || 'Draft')}</td>
@@ -499,7 +502,8 @@ export async function generateFullAssessmentPdfDoc() {
     addPdfHeaderFooter(doc, '5. PA-ITD M0–M6 Documentation Completeness', meta, 5, totalPages);
     const modLines = Object.keys(MODULE_INFO).map((code) => {
         const m = results.moduleSummary.byModule[code];
-        return `${code} (${MODULE_INFO[code].title}): ${Math.round(m.completenessPct)}% (${m.completedCount}/${m.totalRequired} Accepted) | Pending: ${m.pendingCount}, Rejected: ${m.rejectedCount}, Missing: ${m.missingCount}`;
+        const missingList = m.missingKeys?.length ? ` [${m.missingKeys.join(', ')}]` : '';
+        return `${code} (${MODULE_INFO[code].title}): ${Math.round(m.completenessPct)}% (${m.completedCount}/${m.totalRequired} Accepted) | Pending: ${m.pendingCount}, Rejected: ${m.rejectedCount}, Missing: ${m.missingCount}${missingList}`;
     });
     writeWrappedLines(doc, modLines, 34);
 

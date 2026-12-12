@@ -6,14 +6,131 @@
  */
 
 import {
+    CRITERIA,
     EVIDENCE_CLASSIFICATIONS,
     EVIDENCE_STATUSES,
-    EVIDENCE_TYPES
+    EVIDENCE_TYPES,
+    LEGACY_M0_CHECKLIST_MAP,
+    M0_CHECKLIST
 } from './config.js';
+
+export const MAX_EVIDENCE_PDF_BYTES = 10 * 1024 * 1024; // 10 MB maximum PDF upload
 
 export function isValidPdfFile(file) {
     if (!file) return false;
     return file.type === 'application/pdf' || String(file.name || '').toLowerCase().endsWith('.pdf');
+}
+
+export function validatePdfUploadFile(file, maxBytes = MAX_EVIDENCE_PDF_BYTES) {
+    if (!file) {
+        return { valid: false, error: 'Please select a PDF file to upload.' };
+    }
+    if (!isValidPdfFile(file)) {
+        return {
+            valid: false,
+            error: `Invalid file type for "${file.name || 'selected file'}". Only PDF files (.pdf) are accepted.`
+        };
+    }
+    const size = Number(file.size || 0);
+    if (size > maxBytes) {
+        return {
+            valid: false,
+            error: `File "${file.name || 'document.pdf'}" is ${formatBytes(size)}, exceeding the ${formatBytes(maxBytes)} upload limit.`
+        };
+    }
+    return { valid: true, error: '' };
+}
+
+export function nextEvidenceVersion(currentVersion) {
+    const raw = String(currentVersion || '1.0').trim();
+    const majorMatch = raw.match(/^(\d+)(?:\.\d+)?$/);
+    if (majorMatch) {
+        const nextMajor = Number(majorMatch[1]) + 1;
+        return raw.includes('.') ? `${nextMajor}.0` : String(nextMajor);
+    }
+    return `${raw}-rev2`;
+}
+
+/**
+ * Migrates legacy M0 checklist keys (M0-1..M0-3) to the 15-item 0.1..0.15 checklist
+ * or falls back to Supplemental ('') with a clear notice so existing data never breaks.
+ */
+export function migrateLegacyM0EvidenceItems(evidenceItems = []) {
+    const validM0Keys = new Set(M0_CHECKLIST.map((item) => item.key));
+    return (evidenceItems || []).map((item) => {
+        if (!item || item.moduleCode !== 'M0' || !item.checklistItemKey) return item;
+        const rawKey = String(item.checklistItemKey).trim();
+        if (validM0Keys.has(rawKey)) return item;
+        const mappedKey = LEGACY_M0_CHECKLIST_MAP[rawKey];
+        if (mappedKey) {
+            return {
+                ...item,
+                checklistItemKey: mappedKey,
+                legacyMigratedFrom: item.legacyMigratedFrom || rawKey,
+                legacyMigrationNote: `Mapped legacy checklist ID ${rawKey} → ${mappedKey}`
+            };
+        }
+        return {
+            ...item,
+            checklistItemKey: '',
+            legacyMigratedFrom: item.legacyMigratedFrom || rawKey,
+            legacyMigrationNote: `Moved unmapped legacy checklist ID ${rawKey} to Supplemental M0`
+        };
+    });
+}
+
+/**
+ * Returns human-readable references if an evidence record is cited in C1–C5 scores,
+ * Risk Register entries, or an assessment conclusion traceability link.
+ */
+export function findEvidenceReferences(evidenceItem, workspaceState) {
+    if (!evidenceItem) return [];
+    const refs = [];
+    const fileLower = String(evidenceItem.fileName || '').trim().toLowerCase();
+    const titleLower = String(evidenceItem.documentTitle || '').trim().toLowerCase();
+    const codeLower = String(evidenceItem.evidenceCode || '').trim().toLowerCase();
+    const refLower = String(evidenceItem.reference || '').trim().toLowerCase();
+
+    if (evidenceItem.traceability?.criterion) {
+        refs.push(`PMOA Criterion ${evidenceItem.traceability.criterion}`);
+    }
+    if (evidenceItem.traceability?.qualityAttribute) {
+        refs.push(`Quality Attribute "${evidenceItem.traceability.qualityAttribute}"`);
+    }
+    if (evidenceItem.traceability?.risk) {
+        refs.push(`Risk ${evidenceItem.traceability.risk}`);
+    }
+    if (evidenceItem.traceability?.conclusion) {
+        refs.push(`Assessment Conclusion "${evidenceItem.traceability.conclusion}"`);
+    }
+
+    (workspaceState?.constituents || []).forEach((c, idx) => {
+        const cLabel = c?.name?.trim() || `Constituent ${String.fromCharCode(65 + idx)}`;
+        CRITERIA.forEach((cr) => {
+            const entry = c?.criteriaData?.[cr.id];
+            if (!entry) return;
+            const sup = String(entry.supportingDoc || '').trim().toLowerCase();
+            const rNo = String(entry.referenceNo || '').trim().toLowerCase();
+            const matchDoc =
+                (sup && ((fileLower && sup.includes(fileLower)) || (titleLower && sup.includes(titleLower)) || (codeLower && sup.includes(codeLower)))) ||
+                (rNo && ((codeLower && rNo.includes(codeLower)) || (refLower && rNo === refLower)));
+            if (matchDoc) {
+                refs.push(`Score ${cLabel} ${cr.id}`);
+            }
+        });
+    });
+
+    (workspaceState?.risks || []).forEach((r) => {
+        const riskText = `${r.riskCode || ''} ${r.risk || ''} ${r.description || ''}`.toLowerCase();
+        if (
+            (codeLower && riskText.includes(codeLower)) ||
+            (evidenceItem.traceability?.risk && r.riskCode === evidenceItem.traceability.risk)
+        ) {
+            refs.push(`Risk Register ${r.riskCode || r.risk}`);
+        }
+    });
+
+    return Array.from(new Set(refs));
 }
 
 export function formatBytes(bytes) {

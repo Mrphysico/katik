@@ -19,6 +19,14 @@ export function canEditProjectData(role) {
     return role === 'Administrator' || role === 'Regulatory Affairs Researcher';
 }
 
+export function canUploadOrReplaceEvidence(role) {
+    return role === 'Administrator' || role === 'Regulatory Affairs Researcher';
+}
+
+export function canDeleteEvidence(role) {
+    return role === 'Administrator' || role === 'Regulatory Affairs Researcher';
+}
+
 export function canEditWeights(role) {
     return role === 'Administrator';
 }

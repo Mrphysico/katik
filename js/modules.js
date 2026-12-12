@@ -14,30 +14,60 @@ import {
     MODULE_INFO
 } from './config.js';
 import { state } from './state.js';
-import { computeAllResults } from './calculations.js';
-import { canReviewAssessments } from './auth.js';
+import { computeAllResults, runTwinScenarios } from './calculations.js';
+import {
+    canDeleteEvidence,
+    canReviewAssessments,
+    canUploadOrReplaceEvidence
+} from './auth.js';
 import {
     computeFileSha256,
     createEvidenceRecord,
     filterEvidenceItems,
+    findEvidenceReferences,
     formatBytes,
     generateEvidenceCode,
     getAllowedEvidenceStatusesForRole,
-    isValidPdfFile,
-    validateEvidenceMetadata
+    nextEvidenceVersion,
+    validateEvidenceMetadata,
+    validatePdfUploadFile
 } from './evidence.js';
 import {
+    deleteEvidenceFromCloudOrLocal,
     getEvidenceSignedPreviewUrl,
     getStorageStatus,
     persistEvidenceToSupabase,
     persistModuleStatusToSupabase
 } from './storage.js';
-import { $, escapeHtml, hide, setMetricBar, setText, show } from './ui.js';
+import { $, escapeHtml, hide, setMetricBar, setText, show, showToast } from './ui.js';
 
 let activePreviewObjectUrl = null;
 let editingEvidenceCode = null;
 let editorModalTrigger = null;
 let previewModalTrigger = null;
+let pendingDeleteEvidenceCode = null;
+let deleteModalTrigger = null;
+let deleteModalHandlersBound = false;
+let afterEvidenceChangeCallback = null;
+
+export function setOnEvidenceChanged(fn) {
+    afterEvidenceChangeCallback = typeof fn === 'function' ? fn : null;
+}
+
+function notifyEvidenceChanged() {
+    state.computed = computeAllResults(state);
+    if (state.twin?.executed) {
+        state.twin = {
+            ...state.twin,
+            ...runTwinScenarios(state)
+        };
+    }
+    afterEvidenceChangeCallback?.();
+}
+
+function trashIconSvg() {
+    return `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>`;
+}
 
 function revokePreviewUrl() {
     if (activePreviewObjectUrl) {
@@ -64,6 +94,120 @@ export function closeEvidenceEditorModal() {
 
 export function closeModuleExportModal() {
     hide('moduleExportModal');
+}
+
+export function closeEvidenceDeleteModal() {
+    pendingDeleteEvidenceCode = null;
+    hide('evDeleteError');
+    hide('evDeleteRefWarning');
+    hide('confirmEvidenceDeleteModal');
+    deleteModalTrigger?.focus?.();
+    deleteModalTrigger = null;
+}
+
+function bindEvidenceDeleteModalHandlers() {
+    if (deleteModalHandlersBound || typeof document === 'undefined') return;
+    const cancelBtn = $('cancelEvDeleteBtn');
+    const closeBtn = $('closeEvDeleteModal');
+    const confirmBtn = $('confirmEvDeleteBtn');
+    if (!cancelBtn && !confirmBtn) return;
+
+    cancelBtn?.addEventListener('click', closeEvidenceDeleteModal);
+    closeBtn?.addEventListener('click', closeEvidenceDeleteModal);
+    confirmBtn?.addEventListener('click', confirmEvidenceDeletion);
+    deleteModalHandlersBound = true;
+}
+
+export function openEvidenceDeleteModal(evidenceCode, triggerEl = null) {
+    bindEvidenceDeleteModalHandlers();
+    if (!canDeleteEvidence(state.userRole)) {
+        showToast('Permission denied: your role cannot delete evidence files.', 'danger');
+        return;
+    }
+    const item = state.evidenceItems.find((e) => e.evidenceCode === evidenceCode);
+    if (!item) return;
+
+    pendingDeleteEvidenceCode = evidenceCode;
+    deleteModalTrigger = triggerEl;
+
+    setText(
+        'evDeleteModalMessage',
+        `Delete ${item.documentTitle} (${item.evidenceCode}, v${item.version})? This removes the file and its metadata and cannot be undone.`
+    );
+
+    const refs = findEvidenceReferences(item, state);
+    const refBox = $('evDeleteRefWarning');
+    if (refBox) {
+        if (refs.length > 0) {
+            refBox.textContent = `Warning: This evidence is referenced by ${refs.join('; ')}.`;
+            refBox.classList.remove('hidden');
+        } else {
+            refBox.textContent = '';
+            refBox.classList.add('hidden');
+        }
+    }
+
+    hide('evDeleteError');
+    const confirmBtn = $('confirmEvDeleteBtn');
+    if (confirmBtn) {
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = 'Delete';
+    }
+
+    show('confirmEvidenceDeleteModal');
+    confirmBtn?.focus?.();
+}
+
+export async function confirmEvidenceDeletion() {
+    if (!pendingDeleteEvidenceCode) return;
+    const item = state.evidenceItems.find((e) => e.evidenceCode === pendingDeleteEvidenceCode);
+    if (!item) {
+        closeEvidenceDeleteModal();
+        return;
+    }
+
+    const confirmBtn = $('confirmEvDeleteBtn');
+    if (confirmBtn) {
+        confirmBtn.disabled = true;
+        confirmBtn.textContent = 'Deleting…';
+    }
+    hide('evDeleteError');
+
+    const res = await deleteEvidenceFromCloudOrLocal(item);
+    if (!res.ok) {
+        if (confirmBtn) {
+            confirmBtn.disabled = false;
+            confirmBtn.textContent = 'Delete';
+        }
+        setText('evDeleteError', res.error || 'Failed to delete evidence.');
+        $('evDeleteError')?.classList.remove('hidden');
+        showToast(res.error || 'Failed to delete evidence.', 'danger');
+        return;
+    }
+
+    const moduleCode = item.moduleCode;
+    if (state.modules[moduleCode]) {
+        state.modules[moduleCode].lastModifiedAt = new Date().toISOString();
+    }
+
+    // Recompute metrics + sync module_status counts cleanly
+    const recomputed = computeAllResults(state);
+    state.computed = recomputed;
+    if (state.modules[moduleCode] && recomputed.moduleSummary?.byModule?.[moduleCode]) {
+        await persistModuleStatusToSupabase({
+            projectId: state.projectId,
+            moduleState: state.modules[moduleCode],
+            moduleMetrics: recomputed.moduleSummary.byModule[moduleCode]
+        });
+    }
+
+    closeEvidenceDeleteModal();
+    renderModules();
+    notifyEvidenceChanged();
+    showToast(
+        `Deleted "${item.documentTitle}" (${item.evidenceCode}, v${item.version}). Checklist slot reset to Missing.`,
+        'good'
+    );
 }
 
 export function refreshDocumentationMetrics() {
@@ -107,71 +251,163 @@ function renderEvidenceNotifications(summary) {
     }
 }
 
-async function handleChecklistOrModuleUpload({ file, moduleCode, checklistItemKey = '' }) {
+async function handleChecklistOrModuleUpload({
+    file,
+    moduleCode,
+    checklistItemKey = '',
+    replaceEvidenceCode = '',
+    triggerLabel = null
+}) {
     if (!file) return;
-    if (!isValidPdfFile(file)) {
-        setText('modulesAlert', `${moduleCode} requires a valid PDF file.`);
+    if (!canUploadOrReplaceEvidence(state.userRole)) {
+        const msg = 'Your role does not permit uploading or replacing PDF evidence.';
+        setText('modulesAlert', msg);
         $('modulesAlert')?.classList.remove('hidden');
+        showToast(msg, 'danger');
+        return;
+    }
+
+    const check = validatePdfUploadFile(file);
+    if (!check.valid) {
+        setText('modulesAlert', `${moduleCode}: ${check.error}`);
+        $('modulesAlert')?.classList.remove('hidden');
+        showToast(check.error, 'danger');
         return;
     }
     $('modulesAlert')?.classList.add('hidden');
 
-    // Supersede any previous active non-superseded item in the same checklist slot
-    if (checklistItemKey) {
-        state.evidenceItems.forEach((ev) => {
-            if (
-                ev.moduleCode === moduleCode &&
-                ev.checklistItemKey === checklistItemKey &&
-                ev.status !== 'Superseded'
-            ) {
-                ev.status = 'Superseded';
-                ev.updatedAt = new Date().toISOString();
-            }
-        });
+    const originalLabelHtml = triggerLabel?.innerHTML;
+    if (triggerLabel) {
+        triggerLabel.classList.add('is-loading');
+        const labelSpan = triggerLabel.querySelector('.upload-btn-text');
+        if (labelSpan) labelSpan.textContent = 'Uploading…';
     }
 
-    state.evidenceCounter += 1;
-    const evidenceCode = generateEvidenceCode(moduleCode, state.evidenceCounter);
-    let sha256 = '';
     try {
-        sha256 = await computeFileSha256(file);
-    } catch {
-        sha256 = 'Unavailable (Web Crypto missing)';
+        let previousRecord = null;
+        if (replaceEvidenceCode) {
+            previousRecord = state.evidenceItems.find((e) => e.evidenceCode === replaceEvidenceCode) || null;
+        } else if (checklistItemKey) {
+            previousRecord =
+                state.evidenceItems.find(
+                    (ev) =>
+                        ev.moduleCode === moduleCode &&
+                        ev.checklistItemKey === checklistItemKey &&
+                        ev.status !== 'Superseded'
+                ) || null;
+        }
+
+        // Supersede any previous active non-superseded item in the same slot (or explicit Replace target)
+        const supersededTargets = [];
+        if (previousRecord && previousRecord.status !== 'Superseded') {
+            previousRecord.status = 'Superseded';
+            previousRecord.updatedAt = new Date().toISOString();
+            supersededTargets.push(previousRecord);
+        }
+        if (checklistItemKey) {
+            state.evidenceItems.forEach((ev) => {
+                if (
+                    ev !== previousRecord &&
+                    ev.moduleCode === moduleCode &&
+                    ev.checklistItemKey === checklistItemKey &&
+                    ev.status !== 'Superseded'
+                ) {
+                    ev.status = 'Superseded';
+                    ev.updatedAt = new Date().toISOString();
+                    supersededTargets.push(ev);
+                }
+            });
+        }
+
+        for (const oldRec of supersededTargets) {
+            await persistEvidenceToSupabase({
+                projectId: state.projectId,
+                evidenceRecord: oldRec,
+                file: null
+            });
+        }
+
+        state.evidenceCounter += 1;
+        const evidenceCode = generateEvidenceCode(moduleCode, state.evidenceCounter);
+        let sha256 = '';
+        try {
+            sha256 = await computeFileSha256(file);
+        } catch {
+            sha256 = 'Unavailable (Web Crypto missing)';
+        }
+
+        const reqDef = (MODULE_INFO[moduleCode]?.checklist || []).find((r) => r.key === checklistItemKey);
+        const nextVer = previousRecord ? nextEvidenceVersion(previousRecord.version) : '1.0';
+        const record = createEvidenceRecord({
+            file,
+            moduleCode,
+            checklistItemKey,
+            evidenceCode,
+            documentTitle: reqDef
+                ? reqDef.label
+                : previousRecord?.documentTitle || file.name.replace(/\.pdf$/i, ''),
+            documentType: previousRecord?.documentType || EVIDENCE_TYPES[0],
+            classification: previousRecord?.classification || guessClassificationForModule(moduleCode),
+            version: nextVer,
+            source: previousRecord?.source || '',
+            author: state.email || previousRecord?.author || 'Regulatory Affairs Researcher',
+            reviewer: previousRecord?.reviewer || '',
+            reference: previousRecord?.reference || '',
+            traceability: previousRecord?.traceability || {},
+            fileHashSha256: sha256,
+            status: 'Uploaded'
+        });
+
+        const syncRes = await persistEvidenceToSupabase({
+            projectId: state.projectId,
+            evidenceRecord: record,
+            file
+        });
+        if (syncRes.mode === 'error') {
+            setText('modulesAlert', `Evidence upload saved locally but cloud sync failed: ${syncRes.reason}`);
+            $('modulesAlert')?.classList.remove('hidden');
+            showToast(`Cloud upload warning: ${syncRes.reason}`, 'danger');
+        } else {
+            if (syncRes.synced) {
+                if (syncRes.storagePath) record.filePath = syncRes.storagePath;
+                if (syncRes.storageBucket) record.storageBucket = syncRes.storageBucket;
+            }
+            showToast(
+                previousRecord
+                    ? `Replaced with ${record.evidenceCode} (v${record.version}). Previous version marked Superseded.`
+                    : `Uploaded ${record.evidenceCode} (v${record.version}) to ${moduleCode}${checklistItemKey ? ` / ${checklistItemKey}` : ''}.`,
+                'good'
+            );
+        }
+
+        state.evidenceItems.push(record);
+        if (state.modules[moduleCode]) {
+            state.modules[moduleCode].lastModifiedAt = new Date().toISOString();
+        }
+
+        const recomputed = computeAllResults(state);
+        state.computed = recomputed;
+        if (state.modules[moduleCode] && recomputed.moduleSummary?.byModule?.[moduleCode]) {
+            await persistModuleStatusToSupabase({
+                projectId: state.projectId,
+                moduleState: state.modules[moduleCode],
+                moduleMetrics: recomputed.moduleSummary.byModule[moduleCode]
+            });
+        }
+
+        renderModules();
+        notifyEvidenceChanged();
+    } finally {
+        if (triggerLabel) {
+            triggerLabel.classList.remove('is-loading');
+            if (originalLabelHtml !== undefined) {
+                const span = triggerLabel.querySelector('.upload-btn-text');
+                if (span && span.textContent === 'Uploading…') {
+                    span.textContent = replaceEvidenceCode ? 'Replace' : 'Upload PDF';
+                }
+            }
+        }
     }
-
-    const reqDef = (MODULE_INFO[moduleCode]?.checklist || []).find((r) => r.key === checklistItemKey);
-    const record = createEvidenceRecord({
-        file,
-        moduleCode,
-        checklistItemKey,
-        evidenceCode,
-        documentTitle: reqDef ? reqDef.label : file.name.replace(/\.pdf$/i, ''),
-        documentType: EVIDENCE_TYPES[0],
-        classification: guessClassificationForModule(moduleCode),
-        author: state.email || 'Regulatory Affairs Researcher',
-        fileHashSha256: sha256,
-        status: 'Uploaded'
-    });
-
-    const syncRes = await persistEvidenceToSupabase({
-        projectId: state.projectId,
-        evidenceRecord: record,
-        file
-    });
-    if (syncRes.mode === 'error') {
-        setText('modulesAlert', `Evidence upload saved locally but cloud sync failed: ${syncRes.reason}`);
-        $('modulesAlert')?.classList.remove('hidden');
-    } else if (syncRes.synced) {
-        if (syncRes.storagePath) record.filePath = syncRes.storagePath;
-        if (syncRes.storageBucket) record.storageBucket = syncRes.storageBucket;
-    }
-
-    state.evidenceItems.push(record);
-    if (state.modules[moduleCode]) {
-        state.modules[moduleCode].lastModifiedAt = new Date().toISOString();
-    }
-
-    renderModules();
 }
 
 function guessClassificationForModule(moduleCode) {
@@ -304,10 +540,13 @@ export async function saveEvidenceEditor() {
     if (!item) return;
 
     const replacementFile = $('editEvFileInput')?.files?.[0] || null;
-    if (replacementFile && !isValidPdfFile(replacementFile)) {
-        setText('editEvError', 'Replacement file must be a valid PDF.');
-        $('editEvError')?.classList.remove('hidden');
-        return;
+    if (replacementFile) {
+        const fileCheck = validatePdfUploadFile(replacementFile);
+        if (!fileCheck.valid) {
+            setText('editEvError', fileCheck.error);
+            $('editEvError')?.classList.remove('hidden');
+            return;
+        }
     }
 
     const updated = {
@@ -373,6 +612,7 @@ export async function saveEvidenceEditor() {
 
     closeEvidenceEditorModal();
     renderModules();
+    notifyEvidenceChanged();
 }
 
 export function exportModuleReport(moduleCode) {
@@ -482,6 +722,8 @@ export function renderEvidenceRegistryTable() {
         return;
     }
 
+    const canDelete = canDeleteEvidence(state.userRole);
+
     body.innerHTML = filtered
         .slice()
         .reverse()
@@ -491,6 +733,7 @@ export function renderEvidenceRegistryTable() {
             <td>
                 <strong>${escapeHtml(ev.evidenceCode)}</strong><br>
                 <small>${escapeHtml(ev.moduleCode)}${ev.checklistItemKey ? ` / ${escapeHtml(ev.checklistItemKey)}` : ' (Supplemental)'}</small>
+                ${ev.legacyMigrationNote ? `<br><small style="color:#ffd884">${escapeHtml(ev.legacyMigrationNote)}</small>` : ''}
             </td>
             <td>
                 <strong>${escapeHtml(ev.documentTitle)}</strong><br>
@@ -511,6 +754,11 @@ export function renderEvidenceRegistryTable() {
                 <div style="display:flex;gap:6px;flex-wrap:wrap">
                     <button type="button" class="btn small ghost" data-preview-ev="${escapeHtml(ev.evidenceCode)}">Preview</button>
                     <button type="button" class="btn small" data-edit-ev="${escapeHtml(ev.evidenceCode)}">Edit Metadata</button>
+                    ${
+                        canDelete
+                            ? `<button type="button" class="btn small btn-delete-ev" data-delete-ev="${escapeHtml(ev.evidenceCode)}">${trashIconSvg()}<span>Delete</span></button>`
+                            : ''
+                    }
                 </div>
             </td>
         </tr>
@@ -524,15 +772,54 @@ export function renderEvidenceRegistryTable() {
     body.querySelectorAll('[data-edit-ev]').forEach((btn) => {
         btn.addEventListener('click', () => openEvidenceEditor(btn.dataset.editEv, btn));
     });
+    body.querySelectorAll('[data-delete-ev]').forEach((btn) => {
+        btn.addEventListener('click', () => openEvidenceDeleteModal(btn.dataset.deleteEv, btn));
+    });
+}
+
+function renderM0WorkflowStepper(code, modMetrics) {
+    if (code !== 'M0') return '';
+    const arrowSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>`;
+    const stepsHtml = modMetrics.items
+        .map(
+            (item) => `
+        <button type="button" class="m0-step-btn status-${escapeHtml(item.bucket)}" data-jump-req="${code}-${escapeHtml(item.key)}" title="${escapeHtml(item.label)} — ${escapeHtml(item.status)}">
+            <span class="m0-step-head">
+                <span class="m0-step-id">${escapeHtml(item.key)}</span>
+                ${arrowSvg}
+            </span>
+            <span class="m0-step-title">${escapeHtml(item.label)}</span>
+        </button>
+    `
+        )
+        .join('');
+
+    return `
+        <div class="m0-stepper-wrap" role="region" aria-label="M0 15-step regulatory workflow">
+            <div class="m0-stepper-title">
+                <strong>Module M0 Workflow — 15 Required Steps (Click any step to jump to its checklist row)</strong>
+                <div class="m0-stepper-legend">
+                    <span class="pill good">Accepted</span>
+                    <span class="pill info">Uploaded / Under review</span>
+                    <span class="pill warn">Rejected</span>
+                    <span class="pill">Missing</span>
+                </div>
+            </div>
+            <div class="m0-stepper-grid">${stepsHtml}</div>
+        </div>
+    `;
 }
 
 export function renderModules() {
+    bindEvidenceDeleteModalHandlers();
     const container = $('moduleUploads');
     if (!container) return;
 
     const computed = computeAllResults(state);
     state.computed = computed;
     const canReview = canReviewAssessments(state.userRole);
+    const canUpload = canUploadOrReplaceEvidence(state.userRole);
+    const canDelete = canDeleteEvidence(state.userRole);
 
     container.innerHTML = '';
 
@@ -558,22 +845,37 @@ export function renderModules() {
                                 ? 'info'
                                 : '';
 
+                const uploadLabel = canUpload
+                    ? `<label class="btn small ghost" style="margin:0;cursor:pointer">
+                            <span class="upload-btn-text">${activeEv ? 'Replace' : 'Upload PDF'}</span>
+                            <input type="file" accept="application/pdf,.pdf" data-mod="${code}" data-req="${escapeHtml(item.key)}" data-replace-ev="${activeEv ? escapeHtml(activeEv.evidenceCode) : ''}" style="display:none">
+                       </label>`
+                    : !activeEv
+                      ? '<span class="pill">Upload restricted</span>'
+                      : '';
+
                 return `
-                    <tr>
+                    <tr data-req-row="${code}-${escapeHtml(item.key)}">
                         <td><strong>${escapeHtml(item.key)}</strong></td>
-                        <td>${escapeHtml(item.label)}</td>
+                        <td>
+                            ${escapeHtml(item.label)}
+                            ${item.description ? `<br><small style="color:var(--muted)">${escapeHtml(item.description)}</small>` : ''}
+                            ${activeEv?.legacyMigrationNote ? `<br><small style="color:#ffd884">${escapeHtml(activeEv.legacyMigrationNote)}</small>` : ''}
+                        </td>
                         <td><span class="pill ${badgeCls}">${escapeHtml(item.bucket.toUpperCase())} (${escapeHtml(item.status)})</span></td>
                         <td>${activeEv ? `<strong>${escapeHtml(activeEv.evidenceCode)}</strong> (v${escapeHtml(activeEv.version)})` : '—'}</td>
                         <td>
                             <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-                                <label class="btn small ghost" style="margin:0;cursor:pointer">
-                                    Upload PDF
-                                    <input type="file" accept="application/pdf,.pdf" data-mod="${code}" data-req="${escapeHtml(item.key)}" style="display:none">
-                                </label>
+                                ${uploadLabel}
                                 ${
                                     activeEv
                                         ? `<button type="button" class="btn small" data-preview-ev="${escapeHtml(activeEv.evidenceCode)}">Preview</button>
                                            <button type="button" class="btn small" data-edit-ev="${escapeHtml(activeEv.evidenceCode)}">Metadata</button>`
+                                        : ''
+                                }
+                                ${
+                                    activeEv && canDelete
+                                        ? `<button type="button" class="btn small btn-delete-ev" data-delete-ev="${escapeHtml(activeEv.evidenceCode)}">${trashIconSvg()}<span>Delete</span></button>`
                                         : ''
                                 }
                             </div>
@@ -582,6 +884,64 @@ export function renderModules() {
                 `;
             })
             .join('');
+
+        const supplementalItems = state.evidenceItems.filter(
+            (e) => e.moduleCode === code && !e.checklistItemKey && e.status !== 'Superseded'
+        );
+        const supplementalSection = supplementalItems.length
+            ? `
+                <div class="supplemental-list-box">
+                    <h4>Supplemental ${escapeHtml(code)} Uploads (${supplementalItems.length})</h4>
+                    <div class="table-wrap">
+                        <table class="checklist-table" style="min-width:0">
+                            <thead>
+                                <tr>
+                                    <th>Evidence ID</th>
+                                    <th>Document Title</th>
+                                    <th>Status</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${supplementalItems
+                                    .map(
+                                        (sup) => `
+                                    <tr>
+                                        <td><strong>${escapeHtml(sup.evidenceCode)}</strong> (v${escapeHtml(sup.version)})</td>
+                                        <td>
+                                            ${escapeHtml(sup.documentTitle)}
+                                            ${sup.legacyMigrationNote ? `<br><small style="color:#ffd884">${escapeHtml(sup.legacyMigrationNote)}</small>` : ''}
+                                        </td>
+                                        <td><span class="pill ${sup.status === 'Accepted' ? 'good' : sup.status === 'Rejected' ? 'warn' : 'info'}">${escapeHtml(sup.status)}</span></td>
+                                        <td>
+                                            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+                                                ${
+                                                    canUpload
+                                                        ? `<label class="btn small ghost" style="margin:0;cursor:pointer">
+                                                                <span class="upload-btn-text">Replace</span>
+                                                                <input type="file" accept="application/pdf,.pdf" data-mod="${code}" data-req="" data-replace-ev="${escapeHtml(sup.evidenceCode)}" style="display:none">
+                                                           </label>`
+                                                        : ''
+                                                }
+                                                <button type="button" class="btn small" data-preview-ev="${escapeHtml(sup.evidenceCode)}">Preview</button>
+                                                <button type="button" class="btn small" data-edit-ev="${escapeHtml(sup.evidenceCode)}">Metadata</button>
+                                                ${
+                                                    canDelete
+                                                        ? `<button type="button" class="btn small btn-delete-ev" data-delete-ev="${escapeHtml(sup.evidenceCode)}">${trashIconSvg()}<span>Delete</span></button>`
+                                                        : ''
+                                                }
+                                            </div>
+                                        </td>
+                                    </tr>
+                                `
+                                    )
+                                    .join('')}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            `
+            : '';
 
         const missingItemsText = modMetrics.items
             .filter((i) => i.bucket === 'missing')
@@ -606,6 +966,8 @@ export function renderModules() {
                     </button>
                 </div>
             </div>
+
+            ${renderM0WorkflowStepper(code, modMetrics)}
 
             <div class="progress" aria-label="${escapeHtml(code)} checklist completion">
                 <span style="width:${Math.round(modMetrics.completenessPct)}%"></span>
@@ -633,11 +995,17 @@ export function renderModules() {
                 </table>
             </div>
 
+            ${supplementalSection}
+
             <div style="margin-top:10px;display:flex;justify-content:flex-end">
-                <label class="btn small" style="cursor:pointer">
-                    + Upload Supplemental ${escapeHtml(code)} PDF
-                    <input type="file" accept="application/pdf,.pdf" data-mod="${code}" data-req="" style="display:none">
-                </label>
+                ${
+                    canUpload
+                        ? `<label class="btn small" style="cursor:pointer">
+                                <span class="upload-btn-text">+ Upload Supplemental ${escapeHtml(code)} PDF</span>
+                                <input type="file" accept="application/pdf,.pdf" data-mod="${code}" data-req="" style="display:none">
+                           </label>`
+                        : ''
+                }
             </div>
 
             <div class="grid grid-3" style="margin-top:14px">
@@ -663,14 +1031,30 @@ export function renderModules() {
 
         container.appendChild(card);
 
+        card.querySelectorAll('[data-jump-req]').forEach((stepBtn) => {
+            stepBtn.addEventListener('click', () => {
+                const targetRow = card.querySelector(`[data-req-row="${stepBtn.dataset.jumpReq}"]`);
+                if (targetRow) {
+                    targetRow.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+                    targetRow.classList.remove('m0-row-highlight');
+                    void targetRow.offsetWidth;
+                    targetRow.classList.add('m0-row-highlight');
+                }
+            });
+        });
+
         card.querySelectorAll('input[type="file"][data-mod]').forEach((input) => {
-            input.addEventListener('change', () => {
+            input.addEventListener('change', async () => {
                 const file = input.files?.[0];
+                const triggerLabel = input.closest('label');
+                input.value = '';
                 if (file) {
-                    handleChecklistOrModuleUpload({
+                    await handleChecklistOrModuleUpload({
                         file,
                         moduleCode: input.dataset.mod,
-                        checklistItemKey: input.dataset.req || ''
+                        checklistItemKey: input.dataset.req || '',
+                        replaceEvidenceCode: input.dataset.replaceEv || '',
+                        triggerLabel
                     });
                 }
             });
@@ -681,6 +1065,9 @@ export function renderModules() {
         });
         card.querySelectorAll('[data-edit-ev]').forEach((btn) => {
             btn.addEventListener('click', () => openEvidenceEditor(btn.dataset.editEv, btn));
+        });
+        card.querySelectorAll('[data-delete-ev]').forEach((btn) => {
+            btn.addEventListener('click', () => openEvidenceDeleteModal(btn.dataset.deleteEv, btn));
         });
         card.querySelector(`[data-export-mod="${code}"]`)?.addEventListener('click', () =>
             exportModuleReport(code)
@@ -698,6 +1085,7 @@ export function renderModules() {
                 moduleMetrics: modMetrics
             });
             renderModules();
+            showToast(`Saved ${code} notes and review status.`, 'info');
         });
     });
 

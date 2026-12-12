@@ -176,8 +176,8 @@ describe('Stage 2 — Pure AW-PMOA, Risk, Normalization & Index Formulas', () =>
         expect(constComp.score).toBe(100);
 
         const res = computeAllResults(state);
-        // 6 Accepted out of 22 total required checklist items across M0–M6
-        const expectedM = (6 / 22) * 100;
+        // 6 Accepted out of 34 total required checklist items across M0(15)+M1(3)+M2(3)+M3(4)+M4(3)+M5(3)+M6(3)
+        const expectedM = (6 / 34) * 100;
         const expectedE = (expectedM + 100) / 2;
         const expectedJ = 100;
         const expectedC = 100;
@@ -185,7 +185,7 @@ describe('Stage 2 — Pure AW-PMOA, Risk, Normalization & Index Formulas', () =>
         const expectedRCI = 0.25 * expectedE + 0.20 * expectedJ + 0.20 * expectedC + 0.15 * expectedS + 0.20 * expectedM;
         expect(res.rci).toBeCloseTo(expectedRCI, 5);
 
-        // P=100, K=100, A=100, D=6/22*100, G=100 (jurisdiction + M1 100% + M6 100%)
+        // P=100, K=100, A=100, D=6/34*100, G=100 (jurisdiction + M1 100% + M6 100%)
         const expectedPCI = 0.20 * 100 + 0.20 * 100 + 0.20 * 100 + 0.20 * expectedM + 0.20 * 100;
         expect(res.pci).toBeCloseTo(expectedPCI, 5);
 

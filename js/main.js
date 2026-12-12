@@ -22,7 +22,7 @@ import {
     state,
     validateProductAndConstituents
 } from './state.js';
-import { computeAllResults, normalizeWeights } from './calculations.js';
+import { computeAllResults, normalizeWeights, runTwinScenarios } from './calculations.js';
 import {
     canApproveWeights,
     canEditProjectData,
@@ -49,12 +49,14 @@ import {
     validateAndParseImportedProject
 } from './storage.js';
 import {
+    closeEvidenceDeleteModal,
     closeEvidenceEditorModal,
     closeModuleExportModal,
     closePdfPreviewModal,
     renderEvidenceRegistryTable,
     renderModules,
-    saveEvidenceEditor
+    saveEvidenceEditor,
+    setOnEvidenceChanged
 } from './modules.js';
 import {
     addRiskEntry,
@@ -1547,12 +1549,31 @@ function bootstrap() {
             hide('loginModal');
             hide('verificationSuccessModal');
             hide('confirmDeleteModal');
+            closeEvidenceDeleteModal();
             hide('sessionWarningModal');
             closeCalculationModal();
             closePdfPreviewModal();
             closeEvidenceEditorModal();
             closeModuleExportModal();
         }
+    });
+
+    setOnEvidenceChanged(() => {
+        state.computed = computeAllResults(state);
+        if (state.twin?.executed) {
+            state.twin = {
+                ...state.twin,
+                ...runTwinScenarios(state, {
+                    evidenceGapPenalty: Number($('twinGapPenalty')?.value || 15),
+                    regulatoryChangeFactor: Number($('twinRegFactor')?.value || 1.25)
+                })
+            };
+            renderTwinResults();
+        }
+        renderAssessmentDashboard();
+        updateWorkspaceMetaBar();
+        if (state.activePage === 'projects') renderProjectsPage();
+        triggerAutosave();
     });
 
     initAuthHandlers({
