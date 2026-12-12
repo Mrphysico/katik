@@ -1,10 +1,26 @@
 /**
- * PADE Authentication Controller (Stage 1 Baseline Flow; Supabase Auth arrives in Stage 4)
+ * PADE Authentication & Role Capability Helpers
  * Copyright (c) 2026 Atharva Joshi. All Rights Reserved.
  */
 
 import { state } from './state.js';
 import { $, hide, show, setText } from './ui.js';
+
+export function canEditWeights(role) {
+    return role === 'Administrator' || role === 'Regulatory Affairs Researcher';
+}
+
+export function canApproveWeights(role) {
+    return role === 'Administrator' || role === 'Quality Assurance Reviewer';
+}
+
+export function canReviewAssessments(role) {
+    return (
+        role === 'Administrator' ||
+        role === 'Scientific Reviewer' ||
+        role === 'Quality Assurance Reviewer'
+    );
+}
 
 export function validateCredentials(email, password) {
     if (!email) {
@@ -53,6 +69,7 @@ export function initAuthHandlers({ onAuthenticated }) {
         loginSubmitBtn.addEventListener('click', () => {
             const email = ($('loginEmail')?.value || '').trim();
             const password = ($('loginPassword')?.value || '').trim();
+            const role = $('loginRole')?.value || 'Regulatory Affairs Researcher';
             const check = validateCredentials(email, password);
 
             if (!check.valid) {
@@ -62,11 +79,11 @@ export function initAuthHandlers({ onAuthenticated }) {
 
             clearLoginError();
             state.email = email;
-            // Clear password field immediately so plaintext credential does not linger in DOM
+            state.userRole = role;
             if ($('loginPassword')) {
                 $('loginPassword').value = '';
             }
-            setText('sessionUserEmail', email);
+            setText('sessionUserEmail', `${email} (${role})`);
             show('verificationSuccessModal');
             $('continueAfterVerification')?.focus();
         });

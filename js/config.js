@@ -28,7 +28,7 @@ export const APP_META = Object.freeze({
     disclaimer:
         'Independent regulatory decision-support software. Not affiliated with or endorsed by the USFDA.',
     methodologyDisclaimer:
-        'RCI, PCI, AW-PMOA, and Digital Regulatory Twin outputs represent a proposed PADE methodology / conceptual / experimental decision-support construct — not validated, not an FDA-prescribed formula.',
+        'Proposed PADE methodology (AW-PMOA, RCI, PCI, and Digital Regulatory Twin) is conceptual and experimental — not validated, not an FDA-prescribed formula.',
     description:
         'PADE (PA-ITD Digital Regulatory Twin) is an independently developed regulatory affairs decision-support software designed to integrate Primary Mode of Action assessment, evidence-based technical documentation, regulatory complexity assessment, adaptive assessment and lifecycle regulatory intelligence for pharmaceutical, biologic and medical-device combination products.',
     contributors: [
@@ -41,13 +41,198 @@ export const APP_META = Object.freeze({
     ]
 });
 
+export const USER_ROLES = Object.freeze([
+    'Administrator',
+    'Regulatory Affairs Researcher',
+    'Scientific Reviewer',
+    'Quality Assurance Reviewer',
+    'Read-only User'
+]);
+
+export const PRODUCT_CATEGORIES = Object.freeze([
+    'Drug–Device Combination',
+    'Biologic–Device Combination',
+    'Drug–Biologic Combination',
+    'Drug–Device–Biologic Combination',
+    'Other Combination Product'
+]);
+
+export const ROUTES_OF_ADMINISTRATION = Object.freeze([
+    'Subcutaneous (SC)',
+    'Intravenous (IV)',
+    'Intramuscular (IM)',
+    'Oral',
+    'Inhalation / Pulmonary',
+    'Topical / Transdermal',
+    'Ophthalmic',
+    'Local Surgical / Implantable',
+    'Intradermal',
+    'Other'
+]);
+
+export const DOSAGE_FORMS = Object.freeze([
+    'Prefilled Syringe',
+    'Auto-Injector / Pen Injector',
+    'Drug-Eluting Stent / Coated Implant',
+    'Transdermal Patch / Microneedle Array',
+    'Metered-Dose / Dry Powder Inhaler',
+    'Vial + Dedicated Delivery Device (Co-packaged)',
+    'Wound Matrix / Biologic Scaffold',
+    'Ophthalmic Delivery System',
+    'Other Combination Form'
+]);
+
+export const DEVELOPMENT_STAGES = Object.freeze([
+    'Discovery / Concept',
+    'Preclinical / Nonclinical',
+    'Pre-IND / RFD Preparation',
+    'Phase I Clinical',
+    'Phase II Clinical',
+    'Phase III / Pivotal',
+    'Marketing Application / Pre-Submission',
+    'Approved / Post-Market Lifecycle'
+]);
+
+export const TARGET_JURISDICTIONS = Object.freeze([
+    'USFDA (United States)',
+    'EMA (European Union)',
+    'CDSCO (India)',
+    'PMDA (Japan)',
+    'MHRA (United Kingdom)',
+    'Health Canada',
+    'TGA (Australia)',
+    'NMPA (China)',
+    'HSA (Singapore)',
+    'MFDS (South Korea)',
+    'ANVISA (Brazil)'
+]);
+
+export const CONSTITUENT_TYPES = Object.freeze([
+    'Drug',
+    'Biological product',
+    'Medical device'
+]);
+
+export const SCORE_DEFINITIONS = Object.freeze([
+    { score: 0, label: 'No evidence / not assessed', note: 'Excluded from calculation and flagged as missing; not treated as zero contribution.' },
+    { score: 1, label: 'Very low contribution', note: 'Minimal or incidental role backed by weak or indirect evidence.' },
+    { score: 2, label: 'Low contribution', note: 'Secondary supportive action with limited therapeutic impact.' },
+    { score: 3, label: 'Moderate contribution', note: 'Material or shared therapeutic/risk contribution.' },
+    { score: 4, label: 'High contribution', note: 'Substantial direct contribution supported by strong evidence.' },
+    { score: 5, label: 'Very high contribution', note: 'Primary or decisive contribution backed by definitive evidence.' }
+]);
+
+export const CONFIDENCE_LEVELS = Object.freeze(['Low', 'Medium', 'High']);
+
+export const DEFAULT_WEIGHTS = Object.freeze({
+    C1: 0.30,
+    C2: 0.25,
+    C3: 0.15,
+    C4: 0.10,
+    C5: 0.20
+});
+
+export const CRITERIA = Object.freeze([
+    {
+        id: 'C1',
+        name: 'Mechanism-of-Action Strength',
+        domain: 'PMOA',
+        weight: 0.30,
+        evaluates: 'Directness and mechanistic strength in producing the primary intended therapeutic effect.',
+        anchors: {
+            1: 'Very low: indirect or ancillary mechanism only',
+            2: 'Low: minor supportive pharmacological/physical mechanism',
+            3: 'Moderate: meaningful shared mechanism of action',
+            4: 'High: direct major therapeutic mechanism',
+            5: 'Very high: primary, dominant mechanism driving intended use'
+        },
+        interpretation: 'Higher C1 indicates stronger mechanistic contribution to PMOA.'
+    },
+    {
+        id: 'C2',
+        name: 'Therapeutic Contribution',
+        domain: 'PMOA',
+        weight: 0.25,
+        evaluates: 'Relative magnitude of therapeutic outcome contributed compared with other constituents.',
+        anchors: {
+            1: 'Very low: negligible clinical or functional benefit alone',
+            2: 'Low: minor incremental benefit to overall efficacy',
+            3: 'Moderate: material / shared therapeutic contribution',
+            4: 'High: major driver of clinical efficacy endpoint',
+            5: 'Very high: decisive / essential therapeutic contribution'
+        },
+        interpretation: 'Higher C2 indicates greater relative therapeutic contribution.'
+    },
+    {
+        id: 'C3',
+        name: 'Duration of Therapeutic Action',
+        domain: 'PMOA',
+        weight: 0.15,
+        evaluates: 'Temporal persistence and therapeutic relevance over the treatment window.',
+        anchors: {
+            1: 'Very low: transient delivery-only or momentary presence',
+            2: 'Low: brief action relative to clinical window',
+            3: 'Moderate: intermediate sustained relevance',
+            4: 'High: prolonged action covering most of clinical course',
+            5: 'Very high: sustained / decisive duration driving outcome'
+        },
+        interpretation: 'Higher C3 indicates sustained therapeutic relevance.'
+    },
+    {
+        id: 'C4',
+        name: 'Site of Action',
+        domain: 'PMOA',
+        weight: 0.10,
+        evaluates: 'Site-specific contribution at the anatomical or physiological target site.',
+        anchors: {
+            1: 'Very low: no site-specific therapeutic action',
+            2: 'Low: general localization without target specificity',
+            3: 'Moderate: relevant localized or targeted action',
+            4: 'High: strong site-directed therapeutic interaction',
+            5: 'Very high: dominant site-specific therapeutic determinant'
+        },
+        interpretation: 'Higher C4 indicates stronger site-specific contribution.'
+    },
+    {
+        id: 'C5',
+        name: 'Risk Contribution',
+        domain: 'Risk',
+        weight: 0.20,
+        evaluates: 'Clinically significant safety, toxicity, or failure-mode risk associated with the constituent.',
+        anchors: {
+            1: 'Very low: minimal incremental safety risk',
+            2: 'Low: minor manageable safety/device risk',
+            3: 'Moderate: material clinical or engineering risk requiring mitigation',
+            4: 'High: serious safety/performance hazard profile',
+            5: 'Very high: critical / life-threatening risk determinant'
+        },
+        interpretation: 'C5 is a separate regulatory-risk dimension (R = 0.20·C5), never included inside PMOA score P.'
+    }
+]);
+
+export const RCI_VARIABLES = Object.freeze([
+    { symbol: 'E', name: 'Evidence Completeness', weight: 0.25, scale: '0–100', description: 'Combined proportion of M0–M6 documentation uploaded and assessed criteria backed by supporting documents.' },
+    { symbol: 'J', name: 'Justification Completeness', weight: 0.20, scale: '0–100', description: 'Proportion of criterion slots containing substantive scientific justification.' },
+    { symbol: 'C', name: 'Scoring Consistency', weight: 0.20, scale: '0–100', description: 'Assessment coverage parity across constituents and score-to-justification/confidence alignment.' },
+    { symbol: 'S', name: 'Source Quality', weight: 0.15, scale: '0–100', description: 'Proportion of assessed criteria containing full citation metadata (reference number, page, date, reviewer, confidence).' },
+    { symbol: 'M', name: 'Module Coverage', weight: 0.20, scale: '0–100', description: 'Percentage of M0–M6 PA-ITD modules populated with documentation inputs.' }
+]);
+
+export const PCI_VARIABLES = Object.freeze([
+    { symbol: 'P', name: 'Product Identity Completeness', weight: 0.20, scale: '0–100', description: 'Proportion of the 11 user-entered product identity fields completed.' },
+    { symbol: 'K', name: 'Constituent Completeness', weight: 0.20, scale: '0–100', description: 'Proportion of the 10 metadata fields completed across all configured constituents.' },
+    { symbol: 'A', name: 'PMOA Assessment Completeness', weight: 0.20, scale: '0–100', description: 'Proportion of C1–C4 PMOA criteria explicitly assessed (scores 1–5; 0/unassessed excluded).' },
+    { symbol: 'D', name: 'Documentation Completeness', weight: 0.20, scale: '0–100', description: 'Percentage of M0–M6 PA-ITD documentation modules populated.' },
+    { symbol: 'G', name: 'Global & Lifecycle Readiness', weight: 0.20, scale: '0–100', description: 'Target jurisdiction selection completeness combined with M1 strategy and M6 lifecycle coverage.' }
+]);
+
 export const FEATURE_CARDS = Object.freeze([
     {
         id: 'aw-pmoa',
         icon: 'pmoa',
         title: 'AW-PMOA Assessment Engine',
         description:
-            'Proposed Adaptive Weighted PMOA scoring across C1–C5 criteria with transparent constituent-by-constituent evaluation.',
+            'Proposed Adaptive Weighted PMOA scoring separating C1–C4 therapeutic contribution from C5 risk, with normalized weights and missing-evidence exclusion.',
         actionLabel: 'Inspect Engine →',
         targetPublicView: 'architecture',
         targetAnchor: 'stage-pmoa',
@@ -69,7 +254,7 @@ export const FEATURE_CARDS = Object.freeze([
         icon: 'indices',
         title: 'Adaptive Regulatory Assessment',
         description:
-            'Experimental Regulatory Complexity Index (RCI), Submission Clarity Index (PCI), and Adaptive Assessment Matrix.',
+            'Experimental Regulatory Complexity Index (RCI), Submission Clarity Index (PCI), View Calculation breakdowns, and multi-constituent matrix.',
         actionLabel: 'View Indices Flow →',
         targetPublicView: 'architecture',
         targetAnchor: 'stage-adaptive',
@@ -89,108 +274,25 @@ export const FEATURE_CARDS = Object.freeze([
 ]);
 
 export const ARCHITECTURE_STAGES = Object.freeze([
-    {
-        step: 1,
-        id: 'stage-product',
-        title: 'Product Information',
-        tag: 'Identity',
-        summary: 'Capture product identity, category, intended use, and primary site of action.'
-    },
-    {
-        step: 2,
-        id: 'stage-constituents',
-        title: 'Constituent Identification',
-        tag: 'Constituents',
-        summary: 'Define combination product constituents (Drug, Biologic, Medical Device) and their roles.'
-    },
-    {
-        step: 3,
-        id: 'stage-pmoa',
-        title: 'PMOA Evaluation',
-        tag: 'AW-PMOA',
-        summary: 'Review C1–C5 criteria matrix and score each constituent independently on a structured scale.'
-    },
-    {
-        step: 4,
-        id: 'stage-evidence',
-        title: 'Evidence Management',
-        tag: 'Traceability',
-        summary: 'Attach, verify, and map PDF technical evidence to criteria and documentation modules.'
-    },
-    {
-        step: 5,
-        id: 'stage-docs',
-        title: 'PA-ITD Documentation',
-        tag: 'M0–M6',
-        summary: 'Track M0–M6 documentation completeness across strategy, quality, nonclinical, clinical, and lifecycle.'
-    },
-    {
-        step: 6,
-        id: 'stage-indices',
-        title: 'Regulatory Indices',
-        tag: 'RCI / PCI',
-        summary: 'Compute conceptual PMOA Confidence, Regulatory Complexity Index (RCI), and Submission Clarity Index (PCI).'
-    },
-    {
-        step: 7,
-        id: 'stage-adaptive',
-        title: 'Adaptive Assessment',
-        tag: 'Matrix',
-        summary: 'Compare constituent strengths across dimensions in the Adaptive Assessment Matrix.'
-    },
-    {
-        step: 8,
-        id: 'stage-twin',
-        title: 'Digital Twin',
-        tag: 'Simulation',
-        summary: 'Execute the 6-engine conceptual Digital Regulatory Twin workflow and jurisdiction scenarios.'
-    },
-    {
-        step: 9,
-        id: 'stage-report',
-        title: 'Integrated Reporting',
-        tag: 'Output',
-        summary: 'Compile a reproducible, print-ready regulatory assessment report directly from computed metrics.'
-    }
-]);
-
-export const CRITERIA = Object.freeze([
-    { id: 'C1', name: 'Mechanism-of-Action Strength', weight: 0.30 },
-    { id: 'C2', name: 'Therapeutic Contribution', weight: 0.25 },
-    { id: 'C3', name: 'Duration of Therapeutic Action', weight: 0.15 },
-    { id: 'C4', name: 'Site of Action', weight: 0.10 },
-    { id: 'C5', name: 'Risk Contribution', weight: 0.20 }
+    { step: 1, id: 'stage-product', title: 'Product Information', tag: 'Identity', summary: 'Capture 12 product identity attributes including category, route, dosage form, stage, and target jurisdictions.' },
+    { step: 2, id: 'stage-constituents', title: 'Constituent Identification', tag: '2+ Constituents', summary: 'Configure two or more Drug, Biological product, or Medical device constituents with 10 structured attributes.' },
+    { step: 3, id: 'stage-pmoa', title: 'PMOA Evaluation', tag: 'AW-PMOA', summary: 'Evaluate C1–C4 PMOA separately from C5 Risk with scoring anchors, evidence fields, and normalized weights.' },
+    { step: 4, id: 'stage-evidence', title: 'Evidence Management', tag: 'Traceability', summary: 'Attach, verify, and map PDF technical evidence to criteria and documentation modules.' },
+    { step: 5, id: 'stage-docs', title: 'PA-ITD Documentation', tag: 'M0–M6', summary: 'Track M0–M6 documentation completeness across strategy, quality, nonclinical, clinical, and lifecycle.' },
+    { step: 6, id: 'stage-indices', title: 'Regulatory Indices', tag: 'RCI / PCI', summary: 'Compute conceptual PMOA Confidence, Regulatory Complexity Index (RCI), and Submission Clarity Index (PCI).' },
+    { step: 7, id: 'stage-adaptive', title: 'Adaptive Assessment', tag: 'Matrix', summary: 'Compare constituent strengths across dimensions with full View Calculation breakdowns.' },
+    { step: 8, id: 'stage-twin', title: 'Digital Twin', tag: 'Simulation', summary: 'Execute the 6-engine conceptual Digital Regulatory Twin workflow and jurisdiction scenarios.' },
+    { step: 9, id: 'stage-report', title: 'Integrated Reporting', tag: 'Output', summary: 'Compile a reproducible, print-ready regulatory assessment report directly from the single computed result object.' }
 ]);
 
 export const MODULE_INFO = Object.freeze({
-    M0: {
-        title: 'Product Identification & PMOA Assessment',
-        summary: 'Product details, constituent identity, intended use, and PMOA rationale.'
-    },
-    M1: {
-        title: 'Administrative & Regulatory Strategy',
-        summary: 'Regulatory pathway, application type, jurisdiction, and administrative records.'
-    },
-    M2: {
-        title: 'Benefit–Risk Summary',
-        summary: 'Benefits, risks, uncertainty, evidence, and justification.'
-    },
-    M3: {
-        title: 'Integrated Quality / Manufacturing / Interaction',
-        summary: 'Constituent specifications, CPPs, CQAs, iCQAs, and interaction evidence.'
-    },
-    M4: {
-        title: 'Nonclinical Evidence',
-        summary: 'Pharmacology, toxicology, biocompatibility, and performance.'
-    },
-    M5: {
-        title: 'Clinical Evidence',
-        summary: 'Clinical protocols, outcomes, safety, and performance.'
-    },
-    M6: {
-        title: 'Lifecycle Regulatory Intelligence',
-        summary: 'Change management, post-market information, and regulatory updates.'
-    }
+    M0: { title: 'Product Identification & PMOA Assessment', summary: 'Product details, constituent identity, intended use, and PMOA rationale.' },
+    M1: { title: 'Administrative & Regulatory Strategy', summary: 'Regulatory pathway, application type, jurisdiction, and administrative records.' },
+    M2: { title: 'Benefit–Risk Summary', summary: 'Benefits, risks, uncertainty, evidence, and justification.' },
+    M3: { title: 'Integrated Quality / Manufacturing / Interaction', summary: 'Constituent specifications, CPPs, CQAs, iCQAs, and interaction evidence.' },
+    M4: { title: 'Nonclinical Evidence', summary: 'Pharmacology, toxicology, biocompatibility, and performance.' },
+    M5: { title: 'Clinical Evidence', summary: 'Clinical protocols, outcomes, safety, and performance.' },
+    M6: { title: 'Lifecycle Regulatory Intelligence', summary: 'Change management, post-market information, and regulatory updates.' }
 });
 
 export const PATHWAY_BASELINES = Object.freeze([
@@ -213,18 +315,27 @@ export const PATHWAY_BASELINES = Object.freeze([
 export const RELEASES = Object.freeze([
     {
         version: '1.0.0',
-        stageLabel: 'Stage 1 — Identity, Ownership & Modular Foundation',
+        stageLabel: 'Stage 2 — Product Configuration & AW-PMOA Calculation Engine',
         date: '12 December 2026',
         status: 'Current',
         highlights: [
-            'Rebranded platform identity to PADE (PA-ITD Digital Regulatory Twin) with version 1.0.0 and author metadata configured in js/config.js.',
-            'Created original geometric SVG logo (/public/logo.svg) and favicon (/public/favicon.svg) with zero third-party artwork.',
-            'Refactored single-file prototype into modular Vite + vanilla JS ES modules (/css and /js) while preserving untouched v0.1 source in /legacy.',
-            'Redesigned Welcome page with top navigation (Home, Architecture, Features, About), four feature cards with custom SVG icons, and developer attribution.',
-            'Added dedicated Architecture page featuring a 9-stage SVG and CSS workflow diagram plus PA-ITD M0–M6 overview.',
-            'Added About PADE, IP & Software Credits, Release History, Privacy, and Disclaimer pages.',
-            'Added persistent copyright footer and USFDA non-affiliation disclaimer across every application view and generated report page.',
-            'Extracted pure calculation functions into js/calculations.js (METHODOLOGY_VERSION = "1.0") and added keyboard navigation and ARIA landmarks.'
+            'Expanded Product Identity form to all 12 fields (internal ID, description, category, intended use, route, dosage form, site of action, development stage, multi-select target jurisdictions, product version, automatic creation date) with explicit JS validation messages.',
+            'Upgraded Constituents configuration to support 2 or more constituents dynamically (add/remove) with Drug, Biological product, and Medical device types and all 10 constituent fields.',
+            'Separated PMOA score P = (0.30·C1 + 0.25·C2 + 0.15·C3 + 0.10·C4) / 0.80 from Risk score R = 0.20·C5 in pure-function module js/calculations.js (METHODOLOGY_VERSION = "1.0").',
+            'Implemented automatic weight normalization, zero-weight guards, and exclusion of unassessed (score 0) items so missing evidence is flagged separately rather than treated as zero contribution.',
+            'Added 0–5 score definitions, criterion anchors, and per-score evidence fields (justification, supporting document, reference number, page number, evidence date, reviewer, confidence).',
+            'Added role-gated Weight Settings panel with reason, modification timestamp, user, approval status, and full weight audit trail.',
+            'Added 10 Dashboard indicators, View Calculation breakdown modals, RCI/PCI methodology documentation views, Calculation Transparency table, and Assessment History snapshots.'
+        ]
+    },
+    {
+        version: '1.0.0-stage1',
+        stageLabel: 'Stage 1 — Identity, Ownership & Modular Foundation',
+        date: '12 December 2026',
+        status: 'Completed',
+        highlights: [
+            'Rebranded platform identity to PADE (PA-ITD Digital Regulatory Twin) with original SVG logo/favicon and global copyright/USFDA disclaimer footer.',
+            'Refactored single-file prototype into modular Vite + vanilla JS modules and added Welcome, dedicated Architecture, About PADE, IP & Software Credits, Release History, Privacy, and Disclaimer pages.'
         ]
     },
     {
@@ -233,8 +344,7 @@ export const RELEASES = Object.freeze([
         date: 'Archived Baseline',
         status: 'Legacy',
         highlights: [
-            'Original single-file HTML prototype ("PA-ITD | Digital Regulatory Twin") preserved untouched in /legacy/nootp file.txt.',
-            'Included welcome view, simulated prototype login modal, product/2-constituent setup, C1–C5 scoring, M0–M6 PDF selection, dashboard, twin simulator, and 5-page print report.'
+            'Original single-file HTML prototype ("PA-ITD | Digital Regulatory Twin") preserved untouched in /legacy/nootp file.txt.'
         ]
     }
 ]);
@@ -244,46 +354,20 @@ export const SOFTWARE_CREDITS = Object.freeze({
         { path: 'index.html', purpose: 'Application shell, public navigation, accessible workspace landmarks, and print mount.' },
         { path: 'css/tokens.css, layout.css, components.css, report.css', purpose: 'Original theme tokens, responsive layouts, UI components, and A4 print stylesheet.' },
         { path: 'public/logo.svg, public/favicon.svg', purpose: 'Original hand-authored PADE geometric SVG vector logo and favicon.' },
-        { path: 'js/config.js', purpose: 'PADE ownership constants, methodology metadata, module definitions, and release history.' },
-        { path: 'js/state.js', purpose: 'Centralized reactive state management and reset lifecycle.' },
-        { path: 'js/calculations.js', purpose: 'Pure, deterministic PMOA, index, and twin calculation functions (METHODOLOGY_VERSION = "1.0").' },
-        { path: 'js/ui.js & js/main.js', purpose: 'Accessible page rendering, SPA routing, modal keyboard handling, and global copyright footer.' },
-        { path: 'js/evidence.js, modules.js, twin.js, report.js, auth.js, storage.js', purpose: 'Modular domain controllers for M0–M6 uploads, twin workflow, reports, and session flow.' }
+        { path: 'js/config.js', purpose: 'PADE ownership constants, methodology metadata, anchors, RCI/PCI variable specs, and release history.' },
+        { path: 'js/state.js', purpose: 'Centralized state schema for products, dynamic constituents, weights, assessments, and computed results.' },
+        { path: 'js/calculations.js', purpose: 'Pure, deterministic AW-PMOA, Risk, RCI, PCI, PMOA-CI, and calculation explanation engine (METHODOLOGY_VERSION = "1.0").' },
+        { path: 'js/ui.js & js/main.js', purpose: 'Accessible page rendering, SPA routing, View Calculation modal, methodology views, and global copyright footer.' },
+        { path: 'js/evidence.js, modules.js, twin.js, report.js, auth.js, storage.js', purpose: 'Modular domain controllers for M0–M6 uploads, twin workflow, reports, and role/session controls.' }
     ],
     externalLibraries: [
-        {
-            name: 'Vite',
-            version: '^6.0.5',
-            license: 'MIT License',
-            role: 'Development server and static production bundler (build tooling only; not redistributed as authored IP).',
-            url: 'https://vite.dev'
-        },
-        {
-            name: 'Vitest',
-            version: '^2.1.8',
-            license: 'MIT License',
-            role: 'Automated unit test runner (devDependency).',
-            url: 'https://vitest.dev'
-        },
-        {
-            name: 'jsdom',
-            version: '^25.0.1',
-            license: 'MIT License',
-            role: 'DOM test environment for Vitest (devDependency).',
-            url: 'https://github.com/jsdom/jsdom'
-        }
+        { name: 'Vite', version: '^6.0.5', license: 'MIT License', role: 'Development server and static production bundler (devDependency).', url: 'https://vite.dev' },
+        { name: 'Vitest', version: '^2.1.8', license: 'MIT License', role: 'Automated unit test runner (devDependency).', url: 'https://vitest.dev' },
+        { name: 'jsdom', version: '^25.0.1', license: 'MIT License', role: 'DOM test environment for Vitest (devDependency).', url: 'https://github.com/jsdom/jsdom' }
     ],
     thirdPartyApis: [
-        {
-            name: 'Browser Web APIs (DOM, History API, Print Media)',
-            provider: 'W3C / WHATWG Browser Standards',
-            usage: 'Client-side routing, accessible form interaction, and A4 print report output.'
-        },
-        {
-            name: 'Supabase (Auth, Postgres, Storage)',
-            provider: 'Supabase Inc. (Apache-2.0 / MIT client planned for Stage 4)',
-            usage: 'Planned backend authentication, Row-Level Security persistence, and PDF object storage (not yet connected in Stage 1).'
-        }
+        { name: 'Browser Web APIs (DOM, History API, Print Media)', provider: 'W3C / WHATWG Browser Standards', usage: 'Client-side routing, accessible form interaction, and A4 print report output.' },
+        { name: 'Supabase (Auth, Postgres, Storage)', provider: 'Supabase Inc. (planned for Stage 4)', usage: 'Planned backend authentication, Row-Level Security persistence, and PDF object storage (not yet connected).' }
     ],
     aiDisclosure:
         'Portions of software refactoring, modularization scaffolding, and test boilerplate were assisted by AI engineering tools under the explicit specification, review, architectural control, and modification of Atharva Joshi. No ownership is claimed over third-party open-source packages or standard browser APIs.'

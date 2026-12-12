@@ -14,7 +14,7 @@
     <a href="#mainContent" class="skip-link">Skip to main content</a>
 
     <!-- =========================================================
-         PUBLIC SHELL (WELCOME, ARCHITECTURE, ABOUT, CREDITS, RELEASES)
+         PUBLIC SHELL (WELCOME, ARCHITECTURE, ABOUT, CREDITS, RELEASES, METHODOLOGY)
     ========================================================= -->
     <div id="publicShell">
         <div class="grid-bg" aria-hidden="true"></div>
@@ -99,13 +99,15 @@
                 </section>
             </section>
 
-            <!-- DEDICATED ARCHITECTURE & GOVERNANCE PAGES -->
+            <!-- DEDICATED ARCHITECTURE, METHODOLOGY & GOVERNANCE PAGES -->
             <section id="public-architecture" class="public-view" aria-label="PADE Software Architecture"></section>
             <section id="public-about" class="public-view" aria-label="About PADE"></section>
             <section id="public-credits" class="public-view" aria-label="IP and Software Credits"></section>
             <section id="public-releases" class="public-view" aria-label="Release History"></section>
             <section id="public-privacy" class="public-view" aria-label="Privacy Notice"></section>
             <section id="public-disclaimer" class="public-view" aria-label="Regulatory Disclaimer"></section>
+            <section id="public-rci-methodology" class="public-view" aria-label="RCI Methodology"></section>
+            <section id="public-pci-methodology" class="public-view" aria-label="PCI Methodology"></section>
         </main>
 
         <footer id="publicFooter" class="global-footer"></footer>
@@ -119,8 +121,8 @@
             <button id="closeLogin" class="close-btn" type="button" aria-label="Close login modal">×</button>
             <h2 id="loginModalTitle">Enter PADE Workspace</h2>
             <p class="modal-subtitle">
-                Enter your workspace credentials. Note: Stage 1 uses a transient browser session; genuine
-                Supabase email verification and persistent accounts arrive in Stage 4.
+                Enter your workspace credentials. Stage 4 replaces this local preview login with
+                genuine Supabase email verification and server-enforced roles.
             </p>
 
             <div id="loginError" class="alert danger hidden" role="alert"></div>
@@ -133,6 +135,17 @@
             <div class="field">
                 <label for="loginPassword">Password</label>
                 <input id="loginPassword" type="password" autocomplete="current-password" placeholder="••••••••">
+            </div>
+
+            <div class="field">
+                <label for="loginRole">Workspace Role (Stage 2 Preview)</label>
+                <select id="loginRole">
+                    <option value="Regulatory Affairs Researcher" selected>Regulatory Affairs Researcher</option>
+                    <option value="Administrator">Administrator</option>
+                    <option value="Scientific Reviewer">Scientific Reviewer</option>
+                    <option value="Quality Assurance Reviewer">Quality Assurance Reviewer</option>
+                    <option value="Read-only User">Read-only User</option>
+                </select>
             </div>
 
             <button id="loginSubmitBtn" class="primary-btn" style="width:100%" type="button">
@@ -149,12 +162,25 @@
             <div class="check" style="margin:0 auto 18px" aria-hidden="true">✓</div>
             <h2 id="verifModalTitle">Workspace Session Ready</h2>
             <p class="modal-subtitle" style="margin-bottom:20px">
-                Credentials accepted for this Stage 1 PADE local session. You can now proceed to
-                Product &amp; Constituents.
+                Credentials accepted for this local session. Continue to Product &amp; Constituents setup.
             </p>
             <button id="continueAfterVerification" class="primary-btn" style="width:100%" type="button">
                 Continue to PADE →
             </button>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         VIEW CALCULATION MODAL
+    ========================================================= -->
+    <div id="calcModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="calcModalTitle">
+        <div class="modal large">
+            <button id="closeCalcModal" class="close-btn" type="button" aria-label="Close calculation details">×</button>
+            <h2 id="calcModalTitle">Calculation Details</h2>
+            <p class="modal-subtitle">
+                Full formula transparency derived from the single computed PADE result object.
+            </p>
+            <div id="calcModalBody"></div>
         </div>
     </div>
 
@@ -175,15 +201,17 @@
 
                     <div class="side-menu">
                         <button data-page="setup" class="active" type="button">01 • Product &amp; Constituents</button>
-                        <button data-page="matrix" type="button">02 • C1–C5 Matrix</button>
-                        <button data-page="assessment" type="button">03 • PMOA Assessment</button>
+                        <button data-page="matrix" type="button">02 • C1–C5 Matrix &amp; Weights</button>
+                        <button data-page="assessment" type="button">03 • AW-PMOA Assessment</button>
                         <button data-page="modules" type="button">04 • M0–M6 Upload</button>
                         <button data-page="dashboard" type="button">05 • Assessment Dashboard</button>
                         <button data-page="twin" type="button">06 • Digital Twin</button>
                         <button data-page="integrated" type="button">07 • Integrated Dashboard</button>
                         <button data-page="report" type="button">08 • Report</button>
 
-                        <div class="side-menu-divider">Governance</div>
+                        <div class="side-menu-divider">Methodology &amp; IP</div>
+                        <button data-exit-public="rci-methodology" type="button">RCI Methodology</button>
+                        <button data-exit-public="pci-methodology" type="button">PCI Methodology</button>
                         <button data-exit-public="architecture" type="button">Architecture</button>
                         <button data-exit-public="about" type="button">About PADE</button>
                         <button data-exit-public="credits" type="button">IP &amp; Credits</button>
@@ -197,10 +225,18 @@
                     <div class="topbar">
                         <div class="page-title">
                             <h2 id="pageTitle">Product &amp; Constituents</h2>
-                            <p id="pageSubtitle">Define the product and select two constituents.</p>
+                            <p id="pageSubtitle">Complete product identity and configure two or more constituents.</p>
                         </div>
                         <div class="status-group">
                             <span class="nav-badge" id="sessionUserEmail">Guest Session</span>
+                            <label class="sr-only" for="activeRoleSwitcher">Switch preview role</label>
+                            <select id="activeRoleSwitcher" class="nav-badge" style="background:#091628;color:#dce6f5" title="Workspace role">
+                                <option value="Regulatory Affairs Researcher">Role: Regulatory Affairs Researcher</option>
+                                <option value="Administrator">Role: Administrator</option>
+                                <option value="Scientific Reviewer">Role: Scientific Reviewer</option>
+                                <option value="Quality Assurance Reviewer">Role: Quality Assurance Reviewer</option>
+                                <option value="Read-only User">Role: Read-only User</option>
+                            </select>
                             <div class="status">● PADE SESSION ACTIVE</div>
                         </div>
                     </div>
@@ -208,187 +244,194 @@
                     <!-- 01 SETUP -->
                     <section id="page-setup" class="page active" aria-labelledby="setupDefHeading">
                         <div class="card">
-                            <h3 id="setupDefHeading">Product Definition</h3>
-                            <p class="card-sub">Complete the product identity before configuring constituents.</p>
-
-                            <div class="grid grid-2">
-                                <div class="field">
-                                    <label for="productName">Product Name</label>
-                                    <input id="productName" type="text" placeholder="Enter combination product name">
-                                </div>
-
-                                <div class="field">
-                                    <label for="productCategory">Product Category</label>
-                                    <select id="productCategory">
-                                        <option value="">Select category</option>
-                                        <option>Drug–Device Combination</option>
-                                        <option>Biologic–Device Combination</option>
-                                        <option>Drug–Biologic Combination</option>
-                                        <option>Drug–Device–Biologic Combination</option>
-                                        <option>Other Combination Product</option>
-                                    </select>
-                                </div>
-
-                                <div class="field">
-                                    <label for="intendedUse">Intended Use</label>
-                                    <textarea id="intendedUse" placeholder="Describe intended use"></textarea>
-                                </div>
-
-                                <div class="field">
-                                    <label for="targetSite">Primary Site of Action</label>
-                                    <input id="targetSite" type="text" placeholder="e.g. local tissue / systemic">
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="card">
-                            <h3>Select Two Constituents</h3>
+                            <h3 id="setupDefHeading">Product Identity (Section 4.1)</h3>
                             <p class="card-sub">
-                                Both constituents must be identified before PMOA assessment proceeds.
+                                Complete product identity fields prior to constituent configuration and AW-PMOA scoring.
+                                Mandatory fields are marked with <span style="color:#ff8e9c">*</span>.
                             </p>
 
                             <div class="grid grid-2">
-                                <div class="constituent-card">
-                                    <div class="constituent-head">
-                                        <div class="constituent-badge">A</div>
-                                        <div>
-                                            <strong>Constituent A</strong>
-                                            <div class="card-sub" style="margin:0">Primary constituent</div>
-                                        </div>
-                                    </div>
-                                    <div class="field">
-                                        <label for="constTypeA">Constituent Type</label>
-                                        <select id="constTypeA">
-                                            <option value="">Select constituent</option>
-                                            <option value="Device">Device</option>
-                                            <option value="Biologic">Biologic</option>
-                                            <option value="Drug">Drug</option>
-                                            <option value="Combination Component">Combination Component</option>
-                                            <option value="Other">Other</option>
-                                        </select>
-                                    </div>
-                                    <div class="field">
-                                        <label for="constNameA">Constituent Name</label>
-                                        <input id="constNameA" type="text" placeholder="Enter constituent name">
-                                    </div>
+                                <div class="field">
+                                    <label for="productName">Product Name <span style="color:#ff8e9c">*</span></label>
+                                    <input id="productName" type="text" placeholder="Enter combination product name">
+                                    <div id="err-productName" class="field-error hidden"></div>
                                 </div>
 
-                                <div class="constituent-card">
-                                    <div class="constituent-head">
-                                        <div class="constituent-badge">B</div>
-                                        <div>
-                                            <strong>Constituent B</strong>
-                                            <div class="card-sub" style="margin:0">Secondary constituent</div>
-                                        </div>
-                                    </div>
-                                    <div class="field">
-                                        <label for="constTypeB">Constituent Type</label>
-                                        <select id="constTypeB">
-                                            <option value="">Select constituent</option>
-                                            <option value="Device">Device</option>
-                                            <option value="Biologic">Biologic</option>
-                                            <option value="Drug">Drug</option>
-                                            <option value="Combination Component">Combination Component</option>
-                                            <option value="Other">Other</option>
-                                        </select>
-                                    </div>
-                                    <div class="field">
-                                        <label for="constNameB">Constituent Name</label>
-                                        <input id="constNameB" type="text" placeholder="Enter constituent name">
-                                    </div>
+                                <div class="field">
+                                    <label for="productInternalId">Internal Product ID</label>
+                                    <input id="productInternalId" type="text" placeholder="e.g. PADE-PRD-2026-01">
+                                </div>
+
+                                <div class="field">
+                                    <label for="productCategory">Product Category <span style="color:#ff8e9c">*</span></label>
+                                    <select id="productCategory"></select>
+                                    <div id="err-productCategory" class="field-error hidden"></div>
+                                </div>
+
+                                <div class="field">
+                                    <label for="productVersion">Product Version</label>
+                                    <input id="productVersion" type="text" value="1.0" placeholder="e.g. 1.0">
+                                </div>
+
+                                <div class="field">
+                                    <label for="productDescription">Product Description <span style="color:#ff8e9c">*</span></label>
+                                    <textarea id="productDescription" placeholder="Summarize product composition and mechanism overview"></textarea>
+                                    <div id="err-productDescription" class="field-error hidden"></div>
+                                </div>
+
+                                <div class="field">
+                                    <label for="intendedUse">Intended Use <span style="color:#ff8e9c">*</span></label>
+                                    <textarea id="intendedUse" placeholder="Describe clinical indication and intended use"></textarea>
+                                    <div id="err-intendedUse" class="field-error hidden"></div>
+                                </div>
+
+                                <div class="field">
+                                    <label for="routeOfAdministration">Route of Administration</label>
+                                    <select id="routeOfAdministration"></select>
+                                </div>
+
+                                <div class="field">
+                                    <label for="dosageForm">Dosage Form</label>
+                                    <select id="dosageForm"></select>
+                                </div>
+
+                                <div class="field">
+                                    <label for="siteOfAction">Site of Action</label>
+                                    <input id="siteOfAction" type="text" placeholder="e.g. local tissue / vascular / systemic">
+                                </div>
+
+                                <div class="field">
+                                    <label for="developmentStage">Development Stage</label>
+                                    <select id="developmentStage"></select>
+                                </div>
+
+                                <div class="field">
+                                    <label for="projectCreatedAt">Project Creation Date (Automatic)</label>
+                                    <input id="projectCreatedAt" type="text" readonly>
                                 </div>
                             </div>
 
-                            <div id="constituentStatus" class="alert warn" role="status">
-                                Please select both constituents.
+                            <fieldset class="field" style="border:none;margin-top:6px">
+                                <legend style="font-size:13px;color:#bdc9d9;font-weight:700;margin-bottom:6px">
+                                    Target Jurisdiction (Multi-select) <span style="color:#ff8e9c">*</span>
+                                </legend>
+                                <div id="targetJurisdictionsGrid" class="multi-select-grid"></div>
+                                <div id="err-targetJurisdictions" class="field-error hidden"></div>
+                            </fieldset>
+                        </div>
+
+                        <div class="card">
+                            <div class="constituent-toolbar">
+                                <div>
+                                    <h3>Constituents Configuration (2+ Constituents)</h3>
+                                    <p class="card-sub" style="margin-bottom:0">
+                                        Configure two or more constituents (Drug, Biological product, Medical device) with full Section 4.2 attributes.
+                                    </p>
+                                </div>
+                                <button id="addConstituentBtn" class="btn primary small" type="button">
+                                    + Add Constituent
+                                </button>
+                            </div>
+
+                            <div id="constituentsContainer" class="grid grid-2"></div>
+
+                            <div id="setupValidationSummary" class="alert warn" role="alert" style="margin-top:14px">
+                                Complete product identity and at least two valid constituents to proceed.
                             </div>
 
                             <div class="section-actions">
                                 <button id="continueToMatrix" class="btn primary" type="button">
-                                    Continue to C1–C5 Matrix →
+                                    Validate &amp; Continue to C1–C5 Matrix →
                                 </button>
                             </div>
                         </div>
                     </section>
 
-                    <!-- 02 MATRIX -->
+                    <!-- 02 MATRIX & WEIGHT SETTINGS -->
                     <section id="page-matrix" class="page" aria-labelledby="matrixHeading">
                         <div class="card">
-                            <h3 id="matrixHeading">Complete C1–C5 AW-PMOA Matrix</h3>
+                            <h3 id="matrixHeading">AW-PMOA &amp; Risk Score Scale (0–5)</h3>
                             <p class="card-sub">
-                                Displayed before numerical entry. Defines the proposed PADE scoring criteria and default weights.
+                                Score 0 means no evidence / not assessed and is excluded from calculations rather than counted as zero contribution.
+                            </p>
+                            <div class="table-wrap">
+                                <table>
+                                    <thead>
+                                        <tr><th>Score</th><th>Interpretation</th><th>Calculation Behaviour</th></tr>
+                                    </thead>
+                                    <tbody id="scoreDefinitionsBody"></tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="card">
+                            <h3>Complete C1–C5 AW-PMOA Matrix</h3>
+                            <p class="card-sub">
+                                PMOA score <code>P = (0.30·C1 + 0.25·C2 + 0.15·C3 + 0.10·C4) / 0.80</code> and Risk score <code>R = 0.20·C5</code> are calculated separately.
                             </p>
                             <div class="table-wrap">
                                 <table>
                                     <thead>
                                         <tr>
                                             <th>Criterion</th>
-                                            <th>Weight</th>
-                                            <th>What It Evaluates</th>
+                                            <th>Default Weight</th>
+                                            <th>Evaluates</th>
                                             <th>Score 1</th>
                                             <th>Score 3</th>
                                             <th>Score 5</th>
-                                            <th>Regulatory Interpretation</th>
+                                            <th>Interpretation</th>
                                         </tr>
                                     </thead>
-                                    <tbody>
-                                        <tr>
-                                            <td class="criterion">C1<br>Mechanism-of-Action Strength</td>
-                                            <td class="weight">30%</td>
-                                            <td>Directness and strength of the constituent's mechanism or mode of action in producing the relevant therapeutic effect.</td>
-                                            <td>Minimal / indirect</td>
-                                            <td>Meaningful</td>
-                                            <td>Direct / dominant</td>
-                                            <td>Higher C1 indicates stronger mechanistic contribution to PMOA.</td>
-                                        </tr>
-                                        <tr>
-                                            <td class="criterion">C2<br>Therapeutic Contribution</td>
-                                            <td class="weight">25%</td>
-                                            <td>Magnitude of the constituent's contribution to the overall therapeutic outcome.</td>
-                                            <td>Negligible</td>
-                                            <td>Material / shared</td>
-                                            <td>Dominant</td>
-                                            <td>Higher C2 indicates greater therapeutic contribution.</td>
-                                        </tr>
-                                        <tr>
-                                            <td class="criterion">C3<br>Duration of Therapeutic Action</td>
-                                            <td class="weight">15%</td>
-                                            <td>Temporal importance of the constituent's therapeutic activity.</td>
-                                            <td>Transient</td>
-                                            <td>Intermediate</td>
-                                            <td>Prolonged / decisive</td>
-                                            <td>Higher C3 indicates sustained contribution.</td>
-                                        </tr>
-                                        <tr>
-                                            <td class="criterion">C4<br>Site of Action</td>
-                                            <td class="weight">10%</td>
-                                            <td>Relationship between the constituent and the anatomical or physiological site of action.</td>
-                                            <td>No meaningful specificity</td>
-                                            <td>Relevant site</td>
-                                            <td>Dominant / site-specific</td>
-                                            <td>Higher C4 indicates stronger site-specific therapeutic relevance.</td>
-                                        </tr>
-                                        <tr>
-                                            <td class="criterion">C5<br>Risk Contribution</td>
-                                            <td class="weight">20%</td>
-                                            <td>Clinically significant safety or risk contribution associated with the constituent.</td>
-                                            <td>Minimal</td>
-                                            <td>Moderate / material</td>
-                                            <td>Critical / high</td>
-                                            <td class="risk-note">C5 is an integrated regulatory-risk dimension, not a direct PMOA criterion.</td>
-                                        </tr>
-                                    </tbody>
+                                    <tbody id="matrixTableBody"></tbody>
                                 </table>
                             </div>
                         </div>
 
-                        <div class="grid grid-3">
-                            <div class="formula"><code>C1 Weight = 0.30</code><small>Mechanism-of-action strength</small></div>
-                            <div class="formula"><code>C2 Weight = 0.25</code><small>Therapeutic contribution</small></div>
-                            <div class="formula"><code>C3 Weight = 0.15</code><small>Duration of action</small></div>
-                            <div class="formula"><code>C4 Weight = 0.10</code><small>Site of action</small></div>
-                            <div class="formula"><code>C5 Weight = 0.20</code><small>Risk contribution</small></div>
-                            <div class="formula"><code>Σ Weight = 1.00</code><small>Default criterion weights</small></div>
+                        <!-- Adjustable Weight Configuration Panel (Section 5.5) -->
+                        <div class="card" id="weightSettingsCard">
+                            <div class="constituent-toolbar">
+                                <div>
+                                    <h3>Adjustable Weight Configuration &amp; Audit Trail</h3>
+                                    <p class="card-sub" style="margin-bottom:0">
+                                        Authorised roles (Administrator, Regulatory Affairs Researcher) may adjust weights. All weights are normalized prior to calculation.
+                                    </p>
+                                </div>
+                                <span id="weightRoleStatus" class="pill info">Role Authorized</span>
+                            </div>
+
+                            <div id="weightValidationAlert" class="alert danger hidden" role="alert"></div>
+
+                            <div class="grid grid-3" id="weightInputsGrid"></div>
+
+                            <div class="grid grid-2" style="margin-top:14px">
+                                <div class="field">
+                                    <label for="weightReason">Reason for Modification</label>
+                                    <textarea id="weightReason" placeholder="Document scientific or regulatory justification for custom weights"></textarea>
+                                </div>
+                                <div class="kv-list">
+                                    <div class="kv-item"><small>Date of Modification</small><strong id="weightModifiedDate">—</strong></div>
+                                    <div class="kv-item"><small>Modified By</small><strong id="weightModifiedBy">—</strong></div>
+                                    <div class="kv-item"><small>Approval Status</small><strong id="weightApprovalStatus">Default</strong></div>
+                                    <div class="kv-item"><small>Normalized PMOA Sum (C1–C4)</small><strong id="weightPmoaSumDisplay">100%</strong></div>
+                                </div>
+                            </div>
+
+                            <div class="section-actions">
+                                <button id="resetWeightsBtn" class="btn" type="button">Reset Default Weights</button>
+                                <button id="applyWeightsBtn" class="btn primary" type="button">Apply &amp; Normalize Weights</button>
+                                <button id="approveWeightsBtn" class="btn green" type="button">Approve Weights</button>
+                                <button id="rejectWeightsBtn" class="btn danger" type="button">Reject Weights</button>
+                            </div>
+
+                            <h4 style="margin:18px 0 8px;font-size:13px;color:#9fc0ff">Weight Change Audit Trail</h4>
+                            <div class="table-wrap">
+                                <table>
+                                    <thead>
+                                        <tr><th>Timestamp</th><th>User</th><th>Weights (C1..C5)</th><th>Reason</th><th>Status</th></tr>
+                                    </thead>
+                                    <tbody id="weightAuditBody"></tbody>
+                                </table>
+                            </div>
                         </div>
 
                         <div class="section-actions">
@@ -399,66 +442,23 @@
                     <!-- 03 ASSESSMENT -->
                     <section id="page-assessment" class="page" aria-labelledby="assessHeading">
                         <div class="card">
-                            <h3 id="assessHeading">Separate C1–C5 Assessment</h3>
+                            <h3 id="assessHeading">Separate C1–C5 AW-PMOA &amp; Risk Assessment</h3>
                             <p class="card-sub">
-                                Adjust each criterion independently for Constituent A and Constituent B. Calculations read directly from <code>js/calculations.js</code>.
+                                Score each criterion (0 = No evidence / not assessed, excluded &amp; flagged; 1–5 = Very low to Very high contribution) and record the 7 required evidence attributes per score.
                             </p>
-                        </div>
-
-                        <div class="grid grid-2">
-                            <div class="card">
-                                <div class="constituent-head">
-                                    <div class="constituent-badge">A</div>
-                                    <div>
-                                        <strong id="assessmentNameA">Constituent A</strong>
-                                        <div class="card-sub" style="margin:0">Separate C1–C5 assessment</div>
-                                    </div>
-                                </div>
-                                <div id="assessmentA"></div>
-                                <div class="field">
-                                    <label for="evidenceA">Evidence / Rationale</label>
-                                    <textarea id="evidenceA" placeholder="Enter evidence supporting the assessment"></textarea>
-                                </div>
-                            </div>
-
-                            <div class="card">
-                                <div class="constituent-head">
-                                    <div class="constituent-badge">B</div>
-                                    <div>
-                                        <strong id="assessmentNameB">Constituent B</strong>
-                                        <div class="card-sub" style="margin:0">Separate C1–C5 assessment</div>
-                                    </div>
-                                </div>
-                                <div id="assessmentB"></div>
-                                <div class="field">
-                                    <label for="evidenceB">Evidence / Rationale</label>
-                                    <textarea id="evidenceB" placeholder="Enter evidence supporting the assessment"></textarea>
-                                </div>
+                            <div class="alert warn" style="margin-bottom:0">
+                                <strong>Proposed PADE Methodology (v1.0):</strong> PMOA score <code>P</code> evaluates C1–C4 only; Risk score <code>R</code> evaluates C5 separately. Not validated, not an FDA-prescribed formula.
                             </div>
                         </div>
 
-                        <div class="card">
-                            <h3>Live Weighted Score</h3>
-                            <div class="grid grid-3">
-                                <div class="metric">
-                                    <div class="label">Constituent A Score</div>
-                                    <div id="livePmoaA" class="value">0.00</div>
-                                    <div class="hint">Σ(score × weight)</div>
-                                </div>
-                                <div class="metric">
-                                    <div class="label">Constituent B Score</div>
-                                    <div id="livePmoaB" class="value">0.00</div>
-                                    <div class="hint">Σ(score × weight)</div>
-                                </div>
-                                <div class="metric">
-                                    <div class="label">Primary Contributor</div>
-                                    <div id="livePrimary" class="value" style="font-size:19px">—</div>
-                                    <div class="hint">Based on higher weighted score</div>
-                                </div>
-                            </div>
+                        <div id="assessmentContainer" class="grid grid-2"></div>
+
+                        <div class="card" id="liveCalculationResults">
+                            <h3>Live AW-PMOA &amp; Risk Calculation</h3>
+                            <div id="liveMetricsGrid" class="grid grid-3" style="margin-top:12px"></div>
                             <div class="formula" style="margin-top:15px">
-                                <code>Weighted Score = (C1×0.30) + (C2×0.25) + (C3×0.15) + (C4×0.10) + (C5×0.20)</code>
-                                <small>Proposed PADE methodology — conceptual / experimental, not an FDA-prescribed formula.</small>
+                                <code>PMOA P = Σ(w_i · C_i) / Σ(w_i) over assessed C1–C4 &nbsp;|&nbsp; Risk R = w_5 · C5</code>
+                                <small>All calculations originate from js/calculations.js (METHODOLOGY_VERSION = "1.0").</small>
                             </div>
                         </div>
 
@@ -471,7 +471,7 @@
                     <section id="page-modules" class="page" aria-labelledby="modulesHeading">
                         <div class="card">
                             <h3 id="modulesHeading">PA-ITD M0–M6 Documentation Upload</h3>
-                            <p class="card-sub">Select PDF evidence for each PA-ITD documentation module.</p>
+                            <p class="card-sub">Select PDF evidence for each PA-ITD documentation module (full evidence checklists &amp; metadata arrive in Stage 3).</p>
                             <div id="modulesAlert" class="alert danger hidden" role="alert"></div>
                             <div id="moduleUploads"></div>
                             <div class="alert warn">
@@ -482,26 +482,10 @@
                         <div class="card">
                             <h3>Documentation Metrics</h3>
                             <div class="grid grid-4">
-                                <div class="metric">
-                                    <div class="label">Module Coverage</div>
-                                    <div id="moduleCoverage" class="value">0%</div>
-                                    <div class="progress"><span id="moduleCoverageBar"></span></div>
-                                </div>
-                                <div class="metric">
-                                    <div class="label">Evidence Coverage</div>
-                                    <div id="evidenceCoverage" class="value">0%</div>
-                                    <div class="progress"><span id="evidenceCoverageBar"></span></div>
-                                </div>
-                                <div class="metric">
-                                    <div class="label">Documentation Readiness</div>
-                                    <div id="docReadiness" class="value">0%</div>
-                                    <div class="progress"><span id="docReadinessBar"></span></div>
-                                </div>
-                                <div class="metric">
-                                    <div class="label">PMOA Evidence</div>
-                                    <div id="pmoaEvidence" class="value">0%</div>
-                                    <div class="progress"><span id="pmoaEvidenceBar"></span></div>
-                                </div>
+                                <div class="metric"><div class="label">Module Coverage</div><div id="moduleCoverage" class="value">0%</div><div class="progress"><span id="moduleCoverageBar"></span></div></div>
+                                <div class="metric"><div class="label">Evidence Coverage</div><div id="evidenceCoverage" class="value">0%</div><div class="progress"><span id="evidenceCoverageBar"></span></div></div>
+                                <div class="metric"><div class="label">Criterion Doc Coverage</div><div id="docReadiness" class="value">0%</div><div class="progress"><span id="docReadinessBar"></span></div></div>
+                                <div class="metric"><div class="label">Justification Coverage</div><div id="pmoaEvidence" class="value">0%</div><div class="progress"><span id="pmoaEvidenceBar"></span></div></div>
                             </div>
                         </div>
 
@@ -513,28 +497,34 @@
                     <!-- 05 DASHBOARD -->
                     <section id="page-dashboard" class="page" aria-labelledby="dashHeading">
                         <div class="card">
-                            <h3 id="dashHeading">PADE Assessment Dashboard</h3>
-                            <p class="card-sub">Consolidated result of PMOA assessment and PA-ITD documentation readiness.</p>
-                            <div class="grid grid-4">
-                                <div class="metric">
-                                    <div class="label">PMOA Classification</div>
-                                    <div id="pmoaClassification" class="value" style="font-size:20px">Not Assessed</div>
+                            <div class="constituent-toolbar">
+                                <div>
+                                    <h3 id="dashHeading">PADE Assessment Dashboard</h3>
+                                    <p class="card-sub" style="margin-bottom:0">
+                                        All 10 indicators read from the single computed result object. Click <strong>View Calculation</strong> on any metric for complete formula transparency.
+                                    </p>
                                 </div>
-                                <div class="metric">
-                                    <div class="label">PMOA Confidence Index</div>
-                                    <div id="pmoaConfidence" class="value">0%</div>
-                                    <div class="progress"><span id="pmoaConfidenceBar"></span></div>
+                                <div style="display:flex;gap:8px;flex-wrap:wrap">
+                                    <button id="openRciMethodBtn" class="btn small ghost" type="button">RCI Methodology →</button>
+                                    <button id="openPciMethodBtn" class="btn small ghost" type="button">PCI Methodology →</button>
                                 </div>
-                                <div class="metric">
-                                    <div class="label">Regulatory Complexity Index</div>
-                                    <div id="rciValue" class="value">0</div>
-                                    <div class="progress"><span id="rciBar"></span></div>
-                                </div>
-                                <div class="metric">
-                                    <div class="label">Submission Clarity Index</div>
-                                    <div id="pciValue" class="value">0</div>
-                                    <div class="progress"><span id="pciBar"></span></div>
-                                </div>
+                            </div>
+
+                            <div id="dashboardIndicatorsGrid" class="grid grid-4" style="margin-top:16px"></div>
+                        </div>
+
+                        <div class="card">
+                            <h3>Calculation Transparency Panel (Methodology v1.0)</h3>
+                            <p class="card-sub">
+                                Per-criterion raw scores, normalized weights, contributions, evidence completeness, constituent difference, and missing-data flags.
+                                Proposed PADE methodology — conceptual / experimental, not an FDA-prescribed formula.
+                            </p>
+                            <div id="transparencySummaryCards" class="grid grid-3" style="margin-bottom:16px"></div>
+                            <div class="table-wrap">
+                                <table>
+                                    <thead id="transparencyTableHead"></thead>
+                                    <tbody id="transparencyTableBody"></tbody>
+                                </table>
                             </div>
                         </div>
 
@@ -542,14 +532,7 @@
                             <h3>Adaptive Assessment Matrix</h3>
                             <div class="table-wrap">
                                 <table>
-                                    <thead>
-                                        <tr>
-                                            <th>Dimension</th>
-                                            <th>Constituent A</th>
-                                            <th>Constituent B</th>
-                                            <th>Integrated Signal</th>
-                                        </tr>
-                                    </thead>
+                                    <thead id="adaptiveMatrixHead"></thead>
                                     <tbody id="adaptiveMatrixBody"></tbody>
                                 </table>
                             </div>
@@ -561,15 +544,32 @@
                         </div>
 
                         <div class="card">
-                            <h3>Index Formulas (Conceptual / Experimental)</h3>
-                            <div class="formula"><code>PMOA-CI = 0.40(Evidence Completeness) + 0.30(Score Consistency) + 0.30(Assessment Completeness)</code></div>
-                            <div class="formula">
-                                <code>RCI = 0.25E + 0.20J + 0.20C + 0.15S + 0.20M</code>
-                                <small>E = Evidence Completeness; J = Justification Completeness; C = C1–C5 Consistency; S = Source Quality; M = Module Coverage.</small>
+                            <div class="constituent-toolbar">
+                                <div>
+                                    <h3>Assessment History (Section 8.4)</h3>
+                                    <p class="card-sub" style="margin-bottom:0">
+                                        Record reproducible, versioned assessment snapshots (PADE-001, PADE-002, ...).
+                                    </p>
+                                </div>
+                                <button id="saveAssessmentSnapshotBtn" class="btn primary small" type="button">
+                                    + Save Assessment Snapshot
+                                </button>
                             </div>
-                            <div class="formula">
-                                <code>PCI = 0.20P + 0.20K + 0.20A + 0.20D + 0.20G</code>
-                                <small>P = Product Identity; K = Constituents; A = PMOA; D = Documentation; G = Global/Lifecycle readiness.</small>
+                            <div class="table-wrap">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Assessment ID</th>
+                                            <th>Date</th>
+                                            <th>Methodology Version</th>
+                                            <th>Primary PMOA</th>
+                                            <th>RCI / PCI</th>
+                                            <th>Status</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="assessmentHistoryBody"></tbody>
+                                </table>
                             </div>
                         </div>
 
@@ -674,9 +674,9 @@
                     <section id="page-integrated" class="page" aria-labelledby="intHeading">
                         <div class="card">
                             <h3 id="intHeading">Final Integrated PADE Dashboard</h3>
-                            <p class="card-sub">Combined view of the PA-ITD assessment and Digital Regulatory Twin.</p>
+                            <p class="card-sub">Combined view of the AW-PMOA assessment and Digital Regulatory Twin (from single computed result object).</p>
                             <div class="grid grid-4">
-                                <div class="metric"><div class="label">PMOA Classification</div><div id="intClassification" class="value" style="font-size:19px">—</div></div>
+                                <div class="metric"><div class="label">Primary PMOA</div><div id="intClassification" class="value" style="font-size:19px">—</div></div>
                                 <div class="metric"><div class="label">PMOA Confidence</div><div id="intConfidence" class="value">0%</div></div>
                                 <div class="metric"><div class="label">RCI (Conceptual)</div><div id="intRCI" class="value">0</div></div>
                                 <div class="metric"><div class="label">PCI (Conceptual)</div><div id="intPCI" class="value">0</div></div>
@@ -684,17 +684,10 @@
                         </div>
 
                         <div class="card">
-                            <h3>Constituent Comparison</h3>
+                            <h3>Constituent Comparison (Separated PMOA vs Risk)</h3>
                             <div class="table-wrap">
                                 <table>
-                                    <thead>
-                                        <tr>
-                                            <th>Criterion</th>
-                                            <th>Weight</th>
-                                            <th id="intNameA">Constituent A</th>
-                                            <th id="intNameB">Constituent B</th>
-                                        </tr>
-                                    </thead>
+                                    <thead id="integratedScoreHead"></thead>
                                     <tbody id="integratedScoreBody"></tbody>
                                 </table>
                             </div>

@@ -1,11 +1,11 @@
 /**
  * PADE Digital Regulatory Twin Controller
- * Reads pure simulation output from js/calculations.js.
+ * Reads pure computed result object from js/calculations.js.
  * Copyright (c) 2026 Atharva Joshi. All Rights Reserved.
  */
 
 import { state } from './state.js';
-import { computeAssessmentMetrics, runTwinSimulation } from './calculations.js';
+import { computeAllResults, runTwinSimulation } from './calculations.js';
 import { $, escapeHtml, setText, show } from './ui.js';
 
 const ENGINE_IDS = ['engine1', 'engine2', 'engine3', 'engine4', 'engine5', 'engine6'];
@@ -61,11 +61,11 @@ export function animateAndRunTwin() {
             clearInterval(activeInterval);
             activeInterval = null;
 
-            const metrics = computeAssessmentMetrics(state);
-            Object.assign(state.metrics, metrics);
+            const computed = computeAllResults(state);
+            state.computed = computed;
 
             const iterations = Number($('iterations')?.value || 10000);
-            state.twin = runTwinSimulation(metrics, iterations);
+            state.twin = runTwinSimulation(computed, iterations);
             setText('twinProgressText', 'Digital Regulatory Twin execution complete (conceptual output).');
             renderTwinResults();
             return;

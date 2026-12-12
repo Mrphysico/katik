@@ -9,6 +9,8 @@ import {
     FEATURE_CARDS,
     METHODOLOGY_VERSION,
     MODULE_INFO,
+    PCI_VARIABLES,
+    RCI_VARIABLES,
     RELEASES,
     SOFTWARE_CREDITS
 } from './config.js';
@@ -525,4 +527,184 @@ export function renderDisclaimerPage(container) {
             </div>
         </div>
     `;
+}
+
+function renderIndexMethodologyView(container, { title, eyebrow, formula, variables, missingRule, onBack }) {
+    if (!container) return;
+    const rows = variables
+        .map(
+            (v) => `
+        <tr>
+            <td><strong>${escapeHtml(v.symbol)}</strong></td>
+            <td>${escapeHtml(v.name)}</td>
+            <td class="weight">${(v.weight * 100).toFixed(0)}%</td>
+            <td>${escapeHtml(v.scale)}</td>
+            <td>${escapeHtml(v.description)}</td>
+        </tr>
+    `
+        )
+        .join('');
+
+    container.innerHTML = `
+        <div class="page-container">
+            <div class="page-hero">
+                <div class="eyebrow">${escapeHtml(eyebrow)} • Methodology v${escapeHtml(METHODOLOGY_VERSION)}</div>
+                <h1>${escapeHtml(title)}</h1>
+                <p>${escapeHtml(APP_META.methodologyDisclaimer)}</p>
+            </div>
+            <div class="card">
+                <h2>Formula</h2>
+                <div class="formula"><code>${escapeHtml(formula)}</code></div>
+                <div class="alert warn" style="margin-top:12px">
+                    This index is a proposed PADE decision-support metric and is <strong>not</strong> a validated regulatory standard or FDA-prescribed formula.
+                </div>
+            </div>
+            <div class="card">
+                <h2>Variable Definitions, Permitted Scales &amp; Measurement</h2>
+                <div class="table-wrap" style="margin-top:12px">
+                    <table>
+                        <thead>
+                            <tr><th>Variable</th><th>Name</th><th>Weight</th><th>Permitted Scale</th><th>How It Is Measured</th></tr>
+                        </thead>
+                        <tbody>${rows}</tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="card">
+                <h2>Missing-Value Handling</h2>
+                <p class="card-sub" style="font-size:14px;color:#dce6f5">${escapeHtml(missingRule)}</p>
+                <div class="section-actions">
+                    <button type="button" class="secondary-btn" id="methBackBtn">← Return</button>
+                </div>
+            </div>
+        </div>
+    `;
+
+    container.querySelector('#methBackBtn')?.addEventListener('click', onBack);
+}
+
+export function renderRciMethodologyPage(container, onBack) {
+    renderIndexMethodologyView(container, {
+        title: 'Regulatory Complexity Index (RCI) Methodology',
+        eyebrow: 'Conceptual Index Documentation',
+        formula: 'RCI = 0.25E + 0.20J + 0.20C + 0.15S + 0.20M',
+        variables: RCI_VARIABLES,
+        missingRule:
+            'Unassessed criteria (score 0) are excluded from PMOA/Risk calculations and flagged separately as missing evidence. Missing documentation or citation fields reduce E, J, C, S, and M transparently rather than fabricating fallback values.',
+        onBack
+    });
+}
+
+export function renderPciMethodologyPage(container, onBack) {
+    renderIndexMethodologyView(container, {
+        title: 'Submission Clarity Index (PCI) Methodology',
+        eyebrow: 'Conceptual Index Documentation',
+        formula: 'PCI = 0.20P + 0.20K + 0.20A + 0.20D + 0.20G',
+        variables: PCI_VARIABLES,
+        missingRule:
+            'Each component is calculated directly from completed identity fields (P), constituent metadata (K), explicitly assessed C1–C4 criteria (A), uploaded M0–M6 modules (D), and jurisdiction/lifecycle readiness (G). Missing fields are itemized explicitly in View Calculation.',
+        onBack
+    });
+}
+
+let lastTriggerElement = null;
+
+export function openCalculationModal(explanation, triggerEl = null) {
+    const modal = $('calcModal');
+    const body = $('calcModalBody');
+    if (!modal || !body || !explanation) return;
+
+    lastTriggerElement = triggerEl;
+    setText('calcModalTitle', explanation.title);
+
+    const inputsHtml = (explanation.inputs || [])
+        .map(
+            (inp) => `
+        <tr>
+            <td><strong>${escapeHtml(inp.label)}</strong></td>
+            <td>${escapeHtml(inp.value)}</td>
+        </tr>
+    `
+        )
+        .join('');
+
+    const weightingHtml = Array.isArray(explanation.weighting)
+        ? `
+            <div class="table-wrap">
+                <table style="min-width:0">
+                    <thead><tr><th>Criterion</th><th>Default</th><th>Active Input</th><th>Schema Norm.</th><th>PMOA Norm.</th></tr></thead>
+                    <tbody>
+                        ${explanation.weighting
+                            .map(
+                                (w) => `
+                            <tr>
+                                <td><strong>${escapeHtml(w.criterion)}</strong></td>
+                                <td>${(w.defaultWeight * 100).toFixed(1)}%</td>
+                                <td>${w.rawWeight.toFixed(2)}</td>
+                                <td>${(w.schemaNormalizedWeight * 100).toFixed(1)}%</td>
+                                <td>${w.pmoaNormalizedWeight === null ? 'Separate (Risk)' : `${(w.pmoaNormalizedWeight * 100).toFixed(1)}%`}</td>
+                            </tr>
+                        `
+                            )
+                            .join('')}
+                    </tbody>
+                </table>
+            </div>
+        `
+        : `<p class="card-sub" style="margin-bottom:0;color:#dce6f5">${escapeHtml(explanation.weighting)}</p>`;
+
+    const stepsHtml = (explanation.steps || [])
+        .map((step) => `<li>${escapeHtml(step)}</li>`)
+        .join('');
+
+    const missingHtml =
+        explanation.missingData && explanation.missingData.length
+            ? `<div class="alert warn"><strong>Missing / Unassessed Data:</strong><ul class="clean-list" style="margin-top:6px">${explanation.missingData.map((m) => `<li>${escapeHtml(m)}</li>`).join('')}</ul></div>`
+            : `<div class="alert good">No missing inputs detected for this calculation.</div>`;
+
+    body.innerHTML = `
+        <div class="calc-section">
+            <span class="pill info">Methodology Version ${escapeHtml(explanation.methodologyVersion)}</span>
+        </div>
+        <div class="calc-section">
+            <h4>Formula</h4>
+            <div class="formula"><code>${escapeHtml(explanation.formula)}</code></div>
+        </div>
+        <div class="calc-section">
+            <h4>Input Values</h4>
+            <div class="table-wrap">
+                <table style="min-width:0">
+                    <tbody>${inputsHtml}</tbody>
+                </table>
+            </div>
+        </div>
+        <div class="calc-section">
+            <h4>Weighting</h4>
+            ${weightingHtml}
+        </div>
+        <div class="calc-section">
+            <h4>Calculation Steps</h4>
+            <ol class="clean-list">${stepsHtml}</ol>
+        </div>
+        <div class="calc-section">
+            <h4>Computed Output</h4>
+            <div class="alert good"><strong>${escapeHtml(explanation.output)}</strong></div>
+        </div>
+        <div class="calc-section">
+            <h4>Missing Data Check</h4>
+            ${missingHtml}
+        </div>
+        <div class="alert" style="font-size:12px;margin-bottom:0">${escapeHtml(explanation.disclaimer)}</div>
+    `;
+
+    show('calcModal');
+    $('closeCalcModal')?.focus();
+}
+
+export function closeCalculationModal() {
+    hide('calcModal');
+    if (lastTriggerElement && typeof lastTriggerElement.focus === 'function') {
+        lastTriggerElement.focus();
+    }
+    lastTriggerElement = null;
 }

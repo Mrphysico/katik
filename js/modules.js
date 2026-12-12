@@ -5,23 +5,18 @@
 
 import { MODULE_INFO } from './config.js';
 import { state } from './state.js';
-import { computeAssessmentMetrics } from './calculations.js';
+import { computeAllResults } from './calculations.js';
 import { formatBytes, isValidPdfFile } from './evidence.js';
 import { $, escapeHtml, setMetricBar, setText } from './ui.js';
 
 export function refreshDocumentationMetrics() {
-    const computed = computeAssessmentMetrics(state);
-    Object.assign(state.metrics, {
-        moduleCoverage: computed.moduleCoverage,
-        evidenceCoverage: computed.evidenceCoverage,
-        documentationReadiness: computed.documentationReadiness,
-        pmoaEvidence: computed.pmoaEvidence
-    });
+    const computed = computeAllResults(state);
+    state.computed = computed;
 
     setMetricBar('moduleCoverage', computed.moduleCoverage);
-    setMetricBar('evidenceCoverage', computed.evidenceCoverage);
-    setMetricBar('docReadiness', computed.documentationReadiness);
-    setMetricBar('pmoaEvidence', computed.pmoaEvidence);
+    setMetricBar('evidenceCoverage', computed.evidenceCompleteness);
+    setMetricBar('docReadiness', computed.criterionDocCoverage);
+    setMetricBar('pmoaEvidence', computed.justificationCompleteness);
 }
 
 export function renderModules() {

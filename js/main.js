@@ -3,24 +3,45 @@
  * Copyright (c) 2026 Atharva Joshi. All Rights Reserved.
  */
 
-import { APP_META, CRITERIA } from './config.js';
-import { resetState, state } from './state.js';
-import { computeAssessmentMetrics } from './calculations.js';
-import { initAuthHandlers } from './auth.js';
+import {
+    APP_META,
+    CONFIDENCE_LEVELS,
+    CONSTITUENT_TYPES,
+    CRITERIA,
+    DEFAULT_WEIGHTS,
+    DEVELOPMENT_STAGES,
+    DOSAGE_FORMS,
+    PRODUCT_CATEGORIES,
+    ROUTES_OF_ADMINISTRATION,
+    SCORE_DEFINITIONS,
+    TARGET_JURISDICTIONS
+} from './config.js';
+import {
+    createConstituent,
+    resetState,
+    state,
+    validateProductAndConstituents
+} from './state.js';
+import { computeAllResults, getScoreLabel, normalizeWeights } from './calculations.js';
+import { canApproveWeights, canEditWeights, canReviewAssessments, initAuthHandlers } from './auth.js';
 import { renderModules } from './modules.js';
 import { animateAndRunTwin } from './twin.js';
 import { buildReport } from './report.js';
 import {
     $,
+    closeCalculationModal,
     escapeHtml,
     hide,
+    openCalculationModal,
     renderAboutPage,
     renderArchitecturePage,
     renderCreditsPage,
     renderDisclaimerPage,
     renderGlobalFooter,
     renderLogoSvg,
+    renderPciMethodologyPage,
     renderPrivacyPage,
+    renderRciMethodologyPage,
     renderReleaseHistoryPage,
     renderWelcomeFeatures,
     setText,
@@ -29,11 +50,11 @@ import {
 } from './ui.js';
 
 const PAGE_TITLES = {
-    setup: ['Product & Constituents', 'Define the product and select two constituents.'],
-    matrix: ['C1–C5 AW-PMOA Matrix', 'Review the complete scoring matrix before assessment.'],
-    assessment: ['C1–C5 PMOA Assessment', 'Assess each constituent independently.'],
+    setup: ['Product & Constituents', 'Complete product identity and configure two or more constituents.'],
+    matrix: ['C1–C5 AW-PMOA Matrix & Weights', 'Review scoring definitions, anchors, and configure normalized weights.'],
+    assessment: ['AW-PMOA & Risk Assessment', 'Assess C1–C4 PMOA and C5 Risk separately with supporting evidence metadata.'],
     modules: ['M0–M6 Upload', 'Select PDF evidence across PA-ITD documentation modules.'],
-    dashboard: ['Assessment Dashboard', 'Review PMOA, confidence, RCI, PCI, and adaptive assessment.'],
+    dashboard: ['Assessment Dashboard', 'Review all 10 indicators, calculation breakdowns, and assessment history.'],
     twin: ['Digital Regulatory Twin', 'Execute the conceptual scenario analysis engine.'],
     integrated: ['Integrated Dashboard', 'Combined PADE assessment and Digital Regulatory Twin results.'],
     report: ['PADE Assessment Report', 'Print-ready regulatory assessment report with copyright & methodology notices.']
@@ -46,7 +67,9 @@ const PUBLIC_ROUTES = {
     credits: '/credits',
     releases: '/releases',
     privacy: '/privacy',
-    disclaimer: '/disclaimer'
+    disclaimer: '/disclaimer',
+    'rci-methodology': '/methodology/rci',
+    'pci-methodology': '/methodology/pci'
 };
 
 const ROUTE_TO_VIEW = Object.fromEntries(
@@ -74,11 +97,8 @@ function navigatePublic(view, anchorId = null, pushHistory = true) {
             btn.dataset.navView === targetView ||
             (targetView === 'home' && btn.dataset.navView === 'features' && anchorId === 'featuresSection');
         btn.classList.toggle('active', isActive);
-        if (isActive) {
-            btn.setAttribute('aria-current', 'page');
-        } else {
-            btn.removeAttribute('aria-current');
-        }
+        if (isActive) btn.setAttribute('aria-current', 'page');
+        else btn.removeAttribute('aria-current');
     });
 
     const viewTitles = {
@@ -88,14 +108,14 @@ function navigatePublic(view, anchorId = null, pushHistory = true) {
         credits: 'IP & Software Credits',
         releases: 'Release History',
         privacy: 'Privacy Notice',
-        disclaimer: 'Disclaimer'
+        disclaimer: 'Disclaimer',
+        'rci-methodology': 'RCI Methodology',
+        'pci-methodology': 'PCI Methodology'
     };
     syncDocumentTitle(viewTitles[targetView]);
 
     if (anchorId) {
-        requestAnimationFrame(() => {
-            $(anchorId)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        });
+        requestAnimationFrame(() => $(anchorId)?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
     } else {
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -109,11 +129,8 @@ function navigateWorkspace(page) {
     document.querySelectorAll('.side-menu button[data-page]').forEach((btn) => {
         const isCurrent = btn.dataset.page === page;
         btn.classList.toggle('active', isCurrent);
-        if (isCurrent) {
-            btn.setAttribute('aria-current', 'page');
-        } else {
-            btn.removeAttribute('aria-current');
-        }
+        if (isCurrent) btn.setAttribute('aria-current', 'page');
+        else btn.removeAttribute('aria-current');
     });
 
     if (PAGE_TITLES[page]) {
@@ -124,206 +141,992 @@ function navigateWorkspace(page) {
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-function readSetup() {
-    state.product.name = ($('productName')?.value || '').trim();
-    state.product.category = $('productCategory')?.value || '';
-    state.product.intendedUse = ($('intendedUse')?.value || '').trim();
-    state.product.targetSite = ($('targetSite')?.value || '').trim();
+/* =========================================================
+   SECTION 4 — PRODUCT IDENTITY & 2+ CONSTITUENTS
+========================================================= */
 
-    state.constituents[0].type = $('constTypeA')?.value || '';
-    state.constituents[0].name = ($('constNameA')?.value || '').trim();
-    state.constituents[1].type = $('constTypeB')?.value || '';
-    state.constituents[1].name = ($('constNameB')?.value || '').trim();
+function populateSelectOptions(selectId, options, placeholder) {
+    const el = $(selectId);
+    if (!el) return;
+    el.innerHTML = `<option value="">${escapeHtml(placeholder)}</option>` +
+        options.map((o) => `<option value="${escapeHtml(o)}">${escapeHtml(o)}</option>`).join('');
 }
 
-function constituentsValid() {
-    readSetup();
-    const a = state.constituents[0];
-    const b = state.constituents[1];
-    const status = $('constituentStatus');
+function renderSetupStaticControls() {
+    populateSelectOptions('productCategory', PRODUCT_CATEGORIES, 'Select product category');
+    populateSelectOptions('routeOfAdministration', ROUTES_OF_ADMINISTRATION, 'Select route of administration');
+    populateSelectOptions('dosageForm', DOSAGE_FORMS, 'Select dosage form');
+    populateSelectOptions('developmentStage', DEVELOPMENT_STAGES, 'Select development stage');
 
-    if (!a.type || !a.name || !b.type || !b.name) {
-        setText('constituentStatus', 'Both constituent type and name are required.');
-        status?.classList.remove('good');
-        status?.classList.add('warn');
+    const jGrid = $('targetJurisdictionsGrid');
+    if (jGrid) {
+        jGrid.innerHTML = TARGET_JURISDICTIONS.map((jur) => {
+            const checked = state.product.targetJurisdictions.includes(jur) ? 'checked' : '';
+            return `
+                <label class="check-pill">
+                    <input type="checkbox" value="${escapeHtml(jur)}" ${checked}>
+                    <span>${escapeHtml(jur)}</span>
+                </label>
+            `;
+        }).join('');
+
+        jGrid.querySelectorAll('input[type="checkbox"]').forEach((cb) => {
+            cb.addEventListener('change', () => {
+                state.product.targetJurisdictions = Array.from(
+                    jGrid.querySelectorAll('input[type="checkbox"]:checked')
+                ).map((el) => el.value);
+            });
+        });
+    }
+
+    setValue('productName', state.product.name);
+    setValue('productInternalId', state.product.internalId);
+    setValue('productCategory', state.product.category);
+    setValue('productVersion', state.product.version);
+    setValue('productDescription', state.product.description);
+    setValue('intendedUse', state.product.intendedUse);
+    setValue('routeOfAdministration', state.product.routeOfAdministration);
+    setValue('dosageForm', state.product.dosageForm);
+    setValue('siteOfAction', state.product.siteOfAction);
+    setValue('developmentStage', state.product.developmentStage);
+    setValue('projectCreatedAt', new Date(state.product.createdAt).toLocaleString());
+}
+
+function readProductFields() {
+    state.product.name = ($('productName')?.value || '').trim();
+    state.product.internalId = ($('productInternalId')?.value || '').trim();
+    state.product.category = $('productCategory')?.value || '';
+    state.product.version = ($('productVersion')?.value || '').trim();
+    state.product.description = ($('productDescription')?.value || '').trim();
+    state.product.intendedUse = ($('intendedUse')?.value || '').trim();
+    state.product.routeOfAdministration = $('routeOfAdministration')?.value || '';
+    state.product.dosageForm = $('dosageForm')?.value || '';
+    state.product.siteOfAction = ($('siteOfAction')?.value || '').trim();
+    state.product.developmentStage = $('developmentStage')?.value || '';
+}
+
+function renderConstituentCards() {
+    const container = $('constituentsContainer');
+    if (!container) return;
+
+    const canRemove = state.constituents.length > 2;
+    container.innerHTML = '';
+
+    state.constituents.forEach((c, idx) => {
+        const letter = String.fromCharCode(65 + idx);
+        const card = document.createElement('div');
+        card.className = 'constituent-card';
+        card.innerHTML = `
+            <div class="constituent-head-between">
+                <div class="constituent-head" style="margin-bottom:0">
+                    <div class="constituent-badge">${letter}</div>
+                    <div>
+                        <strong>Constituent ${letter}</strong>
+                        <div class="card-sub" style="margin:0">${escapeHtml(c.role || 'Constituent')}</div>
+                    </div>
+                </div>
+                ${
+                    canRemove
+                        ? `<button type="button" class="btn small danger" data-remove-const="${idx}" aria-label="Remove Constituent ${letter}">Remove</button>`
+                        : '<span class="pill">Required Min. (2)</span>'
+                }
+            </div>
+
+            <div class="grid grid-2">
+                <div class="field">
+                    <label for="c-id-${idx}">Constituent ID</label>
+                    <input id="c-id-${idx}" type="text" value="${escapeHtml(c.id)}" data-c-field="id">
+                </div>
+                <div class="field">
+                    <label for="c-role-${idx}">Primary or Secondary Role</label>
+                    <select id="c-role-${idx}" data-c-field="role">
+                        <option value="Primary" ${c.role === 'Primary' ? 'selected' : ''}>Primary</option>
+                        <option value="Secondary" ${c.role === 'Secondary' ? 'selected' : ''}>Secondary</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="constType-${idx}">Constituent Type <span style="color:#ff8e9c">*</span></label>
+                    <select id="constType-${idx}" data-c-field="type">
+                        <option value="">Select constituent type</option>
+                        ${CONSTITUENT_TYPES.map((t) => `<option value="${escapeHtml(t)}" ${c.type === t ? 'selected' : ''}>${escapeHtml(t)}</option>`).join('')}
+                    </select>
+                    <div id="err-constType-${idx}" class="field-error hidden"></div>
+                </div>
+                <div class="field">
+                    <label for="constName-${idx}">Constituent Name <span style="color:#ff8e9c">*</span></label>
+                    <input id="constName-${idx}" type="text" value="${escapeHtml(c.name)}" placeholder="Enter constituent name" data-c-field="name">
+                    <div id="err-constName-${idx}" class="field-error hidden"></div>
+                </div>
+            </div>
+
+            <div class="field">
+                <label for="c-func-${idx}">Intended Function <span style="color:#ff8e9c">*</span></label>
+                <input id="c-func-${idx}" type="text" value="${escapeHtml(c.intendedFunction)}" placeholder="Intended therapeutic or delivery function" data-c-field="intendedFunction">
+            </div>
+
+            <div class="field">
+                <label for="c-moa-${idx}">Mechanism of Action <span style="color:#ff8e9c">*</span></label>
+                <textarea id="c-moa-${idx}" placeholder="Describe pharmacological, biological, or mechanical/physical mode of action" data-c-field="mechanismOfAction">${escapeHtml(c.mechanismOfAction)}</textarea>
+                <div id="err-constRationale-${idx}" class="field-error hidden"></div>
+            </div>
+
+            <div class="field">
+                <label for="c-contrib-${idx}">Therapeutic Contribution</label>
+                <textarea id="c-contrib-${idx}" placeholder="Describe relative contribution to clinical outcome" data-c-field="therapeuticContribution">${escapeHtml(c.therapeuticContribution)}</textarea>
+            </div>
+
+            <div class="field">
+                <label for="c-cqa-${idx}">Relevant Quality Attributes</label>
+                <input id="c-cqa-${idx}" type="text" value="${escapeHtml(c.qualityAttributes)}" placeholder="e.g. potency, purity, actuation force, sterility" data-c-field="qualityAttributes">
+            </div>
+
+            <div class="grid grid-2">
+                <div class="field">
+                    <label for="c-supp-${idx}">Supporting Evidence</label>
+                    <input id="c-supp-${idx}" type="text" value="${escapeHtml(c.supportingEvidence)}" placeholder="Study / dossier reference" data-c-field="supportingEvidence">
+                </div>
+                <div class="field">
+                    <label for="c-regref-${idx}">Regulatory Classification Reference</label>
+                    <input id="c-regref-${idx}" type="text" value="${escapeHtml(c.regulatoryReference)}" placeholder="e.g. 21 CFR 3.2(e), EU MDR Rule 14" data-c-field="regulatoryReference">
+                </div>
+            </div>
+        `;
+
+        container.appendChild(card);
+
+        card.querySelectorAll('[data-c-field]').forEach((input) => {
+            const field = input.dataset.cField;
+            const updateVal = () => {
+                state.constituents[idx][field] = input.value;
+            };
+            input.addEventListener('input', updateVal);
+            input.addEventListener('change', updateVal);
+        });
+
+        card.querySelector(`[data-remove-const="${idx}"]`)?.addEventListener('click', () => {
+            if (state.constituents.length > 2) {
+                state.constituents.splice(idx, 1);
+                renderConstituentCards();
+            }
+        });
+    });
+}
+
+function clearFieldErrors() {
+    document.querySelectorAll('.field-error').forEach((el) => {
+        el.textContent = '';
+        el.classList.add('hidden');
+    });
+    document.querySelectorAll('.is-invalid').forEach((el) => el.classList.remove('is-invalid'));
+}
+
+function runSetupValidation() {
+    readProductFields();
+    clearFieldErrors();
+
+    const validation = validateProductAndConstituents(state.product, state.constituents);
+    const summary = $('setupValidationSummary');
+
+    if (!validation.valid) {
+        Object.entries(validation.fieldErrors).forEach(([key, msg]) => {
+            const errEl = $(`err-${key}`);
+            if (errEl) {
+                errEl.textContent = msg;
+                errEl.classList.remove('hidden');
+            }
+            const inputEl = $(key);
+            inputEl?.classList.add('is-invalid');
+        });
+
+        if (summary) {
+            summary.classList.remove('good', 'warn');
+            summary.classList.add('danger');
+            summary.innerHTML =
+                `<strong>Please correct the following before proceeding:</strong><ul class="clean-list" style="margin-top:6px">` +
+                validation.errors.map((e) => `<li>${escapeHtml(e)}</li>`).join('') +
+                `</ul>`;
+        }
         return false;
     }
 
-    if (a.type === b.type && a.name.toLowerCase() === b.name.toLowerCase()) {
-        setText('constituentStatus', 'Constituent A and Constituent B cannot be identical.');
-        status?.classList.remove('good');
-        status?.classList.add('warn');
-        return false;
+    if (summary) {
+        summary.classList.remove('danger', 'warn');
+        summary.classList.add('good');
+        summary.textContent = `✓ Product identity and ${state.constituents.length} constituents validated successfully.`;
     }
-
-    setText('constituentStatus', '✓ Both constituents configured successfully.');
-    status?.classList.remove('warn');
-    status?.classList.add('good');
     return true;
 }
 
-function updateLivePMOA() {
-    const metrics = computeAssessmentMetrics(state);
-    Object.assign(state.metrics, metrics);
+/* =========================================================
+   SECTION 5 — MATRIX & ADJUSTABLE WEIGHT CONFIGURATION
+========================================================= */
 
-    setText('livePmoaA', metrics.pmoaA.toFixed(2));
-    setText('livePmoaB', metrics.pmoaB.toFixed(2));
-
-    let primary = '—';
-    if (metrics.pmoaA > metrics.pmoaB) {
-        primary = state.constituents[0].name || 'Constituent A';
-    } else if (metrics.pmoaB > metrics.pmoaA) {
-        primary = state.constituents[1].name || 'Constituent B';
-    } else if (metrics.pmoaA === metrics.pmoaB && metrics.pmoaA > 0) {
-        primary = 'Equal contribution';
+function renderMatrixAndWeights() {
+    const scoreBody = $('scoreDefinitionsBody');
+    if (scoreBody) {
+        scoreBody.innerHTML = SCORE_DEFINITIONS.map(
+            (d) => `
+            <tr>
+                <td class="criterion">${d.score}</td>
+                <td><strong>${escapeHtml(d.label)}</strong></td>
+                <td>${escapeHtml(d.note)}</td>
+            </tr>
+        `
+        ).join('');
     }
-    setText('livePrimary', primary);
+
+    const matrixBody = $('matrixTableBody');
+    if (matrixBody) {
+        matrixBody.innerHTML = CRITERIA.map(
+            (c) => `
+            <tr>
+                <td class="criterion">${escapeHtml(c.id)}<br>${escapeHtml(c.name)}</td>
+                <td class="weight">${(c.weight * 100).toFixed(0)}%</td>
+                <td>${escapeHtml(c.evaluates)}</td>
+                <td>${escapeHtml(c.anchors[1])}</td>
+                <td>${escapeHtml(c.anchors[3])}</td>
+                <td>${escapeHtml(c.anchors[5])}</td>
+                <td class="${c.domain === 'Risk' ? 'risk-note' : ''}">${escapeHtml(c.interpretation)}</td>
+            </tr>
+        `
+        ).join('');
+    }
+
+    renderWeightSettingsPanel();
 }
 
-function renderAssessmentFor(index, containerId) {
-    const container = $(containerId);
+function renderWeightSettingsPanel() {
+    const canEdit = canEditWeights(state.userRole);
+    const canApprove = canApproveWeights(state.userRole);
+
+    const rolePill = $('weightRoleStatus');
+    if (rolePill) {
+        rolePill.textContent = canEdit
+            ? `${state.userRole} — Edit Authorized`
+            : `${state.userRole} — Read-Only for Weights`;
+        rolePill.className = `pill ${canEdit ? 'good' : 'warn'}`;
+    }
+
+    const norm = normalizeWeights(state.weightConfig.weights);
+    const grid = $('weightInputsGrid');
+    if (grid) {
+        grid.innerHTML = CRITERIA.map((c) => {
+            const rawVal = state.weightConfig.weights[c.id];
+            const pmoaShare =
+                c.domain === 'PMOA'
+                    ? `PMOA norm: ${(norm.pmoaNormalized[c.id] * 100).toFixed(1)}%`
+                    : `Separate Risk: ${(norm.schemaNormalized[c.id] * 100).toFixed(1)}%`;
+            return `
+                <div class="formula">
+                    <label for="weight-${c.id}" style="display:block;font-size:12px;font-weight:800;margin-bottom:6px">
+                        ${escapeHtml(c.id)} — ${escapeHtml(c.name)} (Default: ${DEFAULT_WEIGHTS[c.id].toFixed(2)})
+                    </label>
+                    <input id="weight-${c.id}" type="number" min="0" max="100" step="0.01"
+                        value="${rawVal}" ${canEdit ? '' : 'disabled'}
+                        style="width:100%;background:#091628;border:1px solid var(--line);color:white;padding:8px 10px;border-radius:9px">
+                    <small>${escapeHtml(pmoaShare)}</small>
+                </div>
+            `;
+        }).join('');
+    }
+
+    setValue('weightReason', state.weightConfig.reason);
+    if ($('weightReason')) $('weightReason').disabled = !canEdit;
+    if ($('applyWeightsBtn')) $('applyWeightsBtn').disabled = !canEdit;
+    if ($('resetWeightsBtn')) $('resetWeightsBtn').disabled = !canEdit;
+    if ($('approveWeightsBtn')) $('approveWeightsBtn').disabled = !canApprove || state.weightConfig.approvalStatus === 'Default';
+    if ($('rejectWeightsBtn')) $('rejectWeightsBtn').disabled = !canApprove || state.weightConfig.approvalStatus === 'Default';
+
+    setText('weightModifiedDate', new Date(state.weightConfig.modifiedAt).toLocaleString());
+    setText('weightModifiedBy', state.weightConfig.modifiedBy);
+    setText('weightApprovalStatus', state.weightConfig.approvalStatus);
+    setText(
+        'weightPmoaSumDisplay',
+        norm.zeroPmoaWeights ? '0% (Invalid)' : `${(norm.pmoaSum * 100).toFixed(1)}% → Normalized to 100%`
+    );
+
+    const auditBody = $('weightAuditBody');
+    if (auditBody) {
+        if (!state.weightConfig.auditTrail.length) {
+            auditBody.innerHTML = '<tr><td colspan="5">No custom weight modifications recorded yet (using default weights).</td></tr>';
+        } else {
+            auditBody.innerHTML = state.weightConfig.auditTrail
+                .slice()
+                .reverse()
+                .map(
+                    (entry) => `
+                <tr>
+                    <td>${escapeHtml(new Date(entry.date).toLocaleString())}</td>
+                    <td>${escapeHtml(entry.user)} (${escapeHtml(entry.role)})</td>
+                    <td>${escapeHtml(entry.summary)}</td>
+                    <td>${escapeHtml(entry.reason)}</td>
+                    <td><span class="pill ${entry.approvalStatus === 'Approved' ? 'good' : entry.approvalStatus === 'Rejected' ? 'warn' : 'info'}">${escapeHtml(entry.approvalStatus)}</span></td>
+                </tr>
+            `
+                )
+                .join('');
+        }
+    }
+}
+
+function applyCustomWeights() {
+    if (!canEditWeights(state.userRole)) return;
+    const alertBox = $('weightValidationAlert');
+    const candidate = {};
+    CRITERIA.forEach((c) => {
+        candidate[c.id] = Number($(`weight-${c.id}`)?.value ?? 0);
+    });
+    const norm = normalizeWeights(candidate);
+    const reason = ($('weightReason')?.value || '').trim();
+
+    if (norm.zeroAllWeights || norm.zeroPmoaWeights) {
+        if (alertBox) {
+            alertBox.textContent = 'At least one PMOA criterion (C1–C4) must have a positive weight greater than zero.';
+            alertBox.classList.remove('hidden');
+        }
+        return;
+    }
+    if (!reason || reason.length < 5) {
+        if (alertBox) {
+            alertBox.textContent = 'Please provide a substantive reason for modifying criterion weights.';
+            alertBox.classList.remove('hidden');
+        }
+        $('weightReason')?.focus();
+        return;
+    }
+
+    alertBox?.classList.add('hidden');
+    const nowIso = new Date().toISOString();
+    const userLabel = state.email || 'Workspace User';
+    state.weightConfig.weights = { ...norm.schemaNormalized };
+    state.weightConfig.reason = reason;
+    state.weightConfig.modifiedAt = nowIso;
+    state.weightConfig.modifiedBy = `${userLabel} (${state.userRole})`;
+    state.weightConfig.approvalStatus = 'Pending Approval';
+
+    const summary = CRITERIA.map((c) => `${c.id}=${norm.schemaNormalized[c.id].toFixed(2)}`).join(', ');
+    state.weightConfig.auditTrail.push({
+        date: nowIso,
+        user: userLabel,
+        role: state.userRole,
+        summary,
+        reason,
+        approvalStatus: 'Pending Approval'
+    });
+
+    renderWeightSettingsPanel();
+    updateLiveAssessmentSummary();
+}
+
+function resetWeightsToDefault() {
+    if (!canEditWeights(state.userRole)) return;
+    const nowIso = new Date().toISOString();
+    const userLabel = state.email || 'Workspace User';
+    state.weightConfig.weights = { ...DEFAULT_WEIGHTS };
+    state.weightConfig.reason = 'Restored default PADE AW-PMOA v1.0 criterion weights';
+    state.weightConfig.modifiedAt = nowIso;
+    state.weightConfig.modifiedBy = `${userLabel} (${state.userRole})`;
+    state.weightConfig.approvalStatus = 'Default';
+    state.weightConfig.auditTrail.push({
+        date: nowIso,
+        user: userLabel,
+        role: state.userRole,
+        summary: 'Default (0.30, 0.25, 0.15, 0.10, 0.20)',
+        reason: state.weightConfig.reason,
+        approvalStatus: 'Default'
+    });
+    $('weightValidationAlert')?.classList.add('hidden');
+    renderWeightSettingsPanel();
+    updateLiveAssessmentSummary();
+}
+
+function updateWeightApproval(newStatus) {
+    if (!canApproveWeights(state.userRole)) return;
+    state.weightConfig.approvalStatus = newStatus;
+    const last = state.weightConfig.auditTrail[state.weightConfig.auditTrail.length - 1];
+    if (last) last.approvalStatus = newStatus;
+    renderWeightSettingsPanel();
+}
+
+/* =========================================================
+   SECTION 5.3–5.4 — SEPARATE ASSESSMENT WITH ANCHORS & 7 EVIDENCE FIELDS
+========================================================= */
+
+function renderAssessment() {
+    const container = $('assessmentContainer');
     if (!container) return;
     container.innerHTML = '';
 
-    CRITERIA.forEach((c) => {
-        const row = document.createElement('div');
-        row.className = 'score-row';
-        const inputId = `range-${index}-${c.id}`;
-        const val = state.constituents[index].scores[c.id];
-        row.innerHTML = `
-            <label for="${inputId}">${escapeHtml(c.id)}</label>
-            <input id="${inputId}" class="score-range" type="range" min="0" max="5" step="1" value="${val}">
-            <div class="score-value" id="score-${index}-${c.id}">${val}</div>
-        `;
-        container.appendChild(row);
+    state.constituents.forEach((c, idx) => {
+        const letter = String.fromCharCode(65 + idx);
+        const card = document.createElement('div');
+        card.className = 'card';
 
-        const range = row.querySelector('.score-range');
-        range?.addEventListener('input', () => {
-            const score = Number(range.value);
-            state.constituents[index].scores[c.id] = score;
-            setText(`score-${index}-${c.id}`, score);
-            updateLivePMOA();
+        const criteriaHtml = CRITERIA.map((cr) => {
+            const entry = c.criteriaData[cr.id];
+            const scoreVal = Number(entry.score || 0);
+            const isMissing = scoreVal === 0;
+            const anchorText = isMissing
+                ? 'Score 0: No evidence / not assessed — excluded from calculation and flagged as missing.'
+                : `Score ${scoreVal}: ${cr.anchors[scoreVal]}`;
+
+            return `
+                <div class="criterion-block ${cr.domain === 'Risk' ? 'risk-block' : ''}">
+                    <div class="criterion-top">
+                        <strong>${escapeHtml(cr.id)} — ${escapeHtml(cr.name)}</strong>
+                        <span class="pill ${cr.domain === 'Risk' ? 'warn' : 'info'}">${escapeHtml(cr.domain)}</span>
+                    </div>
+
+                    <div class="score-row" style="margin-bottom:8px">
+                        <label for="range-${idx}-${cr.id}">Score (0–5)</label>
+                        <input id="range-${idx}-${cr.id}" class="score-range" type="range" min="0" max="5" step="1" value="${scoreVal}">
+                        <div class="score-value" id="score-val-${idx}-${cr.id}">${scoreVal}</div>
+                    </div>
+
+                    <div id="anchor-hint-${idx}-${cr.id}" class="anchor-hint ${isMissing ? 'missing' : ''}">
+                        ${escapeHtml(anchorText)}
+                    </div>
+
+                    <div class="evidence-subgrid">
+                        <div class="field full">
+                            <label for="ev-just-${idx}-${cr.id}">Scientific Justification</label>
+                            <textarea id="ev-just-${idx}-${cr.id}" placeholder="Explain scientific rationale for this criterion score">${escapeHtml(entry.justification)}</textarea>
+                        </div>
+                        <div class="field">
+                            <label for="ev-doc-${idx}-${cr.id}">Supporting Document</label>
+                            <input id="ev-doc-${idx}-${cr.id}" type="text" value="${escapeHtml(entry.supportingDoc)}" placeholder="e.g. Nonclinical PK Report">
+                        </div>
+                        <div class="field">
+                            <label for="ev-ref-${idx}-${cr.id}">Reference Number</label>
+                            <input id="ev-ref-${idx}-${cr.id}" type="text" value="${escapeHtml(entry.referenceNo)}" placeholder="e.g. DOC-2026-04">
+                        </div>
+                        <div class="field">
+                            <label for="ev-page-${idx}-${cr.id}">Page Number</label>
+                            <input id="ev-page-${idx}-${cr.id}" type="text" value="${escapeHtml(entry.pageNo)}" placeholder="e.g. pp. 12–14">
+                        </div>
+                        <div class="field">
+                            <label for="ev-date-${idx}-${cr.id}">Evidence Date</label>
+                            <input id="ev-date-${idx}-${cr.id}" type="date" value="${escapeHtml(entry.evidenceDate)}">
+                        </div>
+                        <div class="field">
+                            <label for="ev-rev-${idx}-${cr.id}">Reviewer</label>
+                            <input id="ev-rev-${idx}-${cr.id}" type="text" value="${escapeHtml(entry.reviewer)}" placeholder="Reviewer name">
+                        </div>
+                        <div class="field">
+                            <label for="ev-conf-${idx}-${cr.id}">Confidence Level</label>
+                            <select id="ev-conf-${idx}-${cr.id}">
+                                <option value="">Select confidence</option>
+                                ${CONFIDENCE_LEVELS.map((lvl) => `<option value="${lvl}" ${entry.confidence === lvl ? 'selected' : ''}>${lvl}</option>`).join('')}
+                            </select>
+                        </div>
+                    </div>
+                </div>
+            `;
+        }).join('');
+
+        card.innerHTML = `
+            <div class="constituent-head">
+                <div class="constituent-badge">${letter}</div>
+                <div>
+                    <strong>${escapeHtml(c.name || `Constituent ${letter}`)}</strong>
+                    <div class="card-sub" style="margin:0">${escapeHtml(c.type || 'Type unset')} • ${escapeHtml(c.role)}</div>
+                </div>
+            </div>
+            ${criteriaHtml}
+        `;
+
+        container.appendChild(card);
+
+        // Bind score sliders & evidence inputs
+        CRITERIA.forEach((cr) => {
+            const range = $(`range-${idx}-${cr.id}`);
+            range?.addEventListener('input', () => {
+                const val = Number(range.value);
+                state.constituents[idx].criteriaData[cr.id].score = val;
+                setText(`score-val-${idx}-${cr.id}`, val);
+                const hintEl = $(`anchor-hint-${idx}-${cr.id}`);
+                if (hintEl) {
+                    const missing = val === 0;
+                    hintEl.classList.toggle('missing', missing);
+                    hintEl.textContent = missing
+                        ? 'Score 0: No evidence / not assessed — excluded from calculation and flagged as missing.'
+                        : `Score ${val}: ${cr.anchors[val]}`;
+                }
+                updateLiveAssessmentSummary();
+            });
+
+            const fieldMap = [
+                [`ev-just-${idx}-${cr.id}`, 'justification'],
+                [`ev-doc-${idx}-${cr.id}`, 'supportingDoc'],
+                [`ev-ref-${idx}-${cr.id}`, 'referenceNo'],
+                [`ev-page-${idx}-${cr.id}`, 'pageNo'],
+                [`ev-date-${idx}-${cr.id}`, 'evidenceDate'],
+                [`ev-rev-${idx}-${cr.id}`, 'reviewer'],
+                [`ev-conf-${idx}-${cr.id}`, 'confidence']
+            ];
+            fieldMap.forEach(([elId, prop]) => {
+                const inputEl = $(elId);
+                const sync = () => {
+                    state.constituents[idx].criteriaData[cr.id][prop] = inputEl.value;
+                    updateLiveAssessmentSummary();
+                };
+                inputEl?.addEventListener('input', sync);
+                inputEl?.addEventListener('change', sync);
+            });
+        });
+    });
+
+    updateLiveAssessmentSummary();
+}
+
+function attachViewCalcHandlers(rootEl, computed) {
+    rootEl?.querySelectorAll('[data-calc-key]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const key = btn.dataset.calcKey;
+            const explanation = computed?.explanations?.[key];
+            if (explanation) {
+                openCalculationModal(explanation, btn);
+            }
         });
     });
 }
 
-function renderAssessment() {
-    setText('assessmentNameA', state.constituents[0].name || 'Constituent A');
-    setText('assessmentNameB', state.constituents[1].name || 'Constituent B');
-    renderAssessmentFor(0, 'assessmentA');
-    renderAssessmentFor(1, 'assessmentB');
-    updateLivePMOA();
+function updateLiveAssessmentSummary() {
+    const computed = computeAllResults(state);
+    state.computed = computed;
+
+    const grid = $('liveMetricsGrid');
+    if (!grid) return;
+
+    const constituentCards = computed.constituentResults
+        .map(
+            (cr, idx) => `
+        <div class="metric">
+            <div class="label">${escapeHtml(cr.name)} — AW-PMOA (P)</div>
+            <div class="value">${cr.pmoaScore === null ? 'Not Assessed' : cr.pmoaScore.toFixed(2)}</div>
+            <div class="hint">
+                Separate Risk R: <strong>${cr.riskScore === null ? 'Missing' : cr.riskScore.toFixed(2)}</strong>
+                &nbsp;|&nbsp; Missing: ${cr.missingCriteria.length}
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button type="button" class="view-calc-btn" data-calc-key="pmoa_${idx}">View Calculation (P)</button>
+                <button type="button" class="view-calc-btn" data-calc-key="risk_${idx}">View Calculation (R)</button>
+            </div>
+        </div>
+    `
+        )
+        .join('');
+
+    const primaryCard = `
+        <div class="metric">
+            <div class="label">Primary PMOA Contributor</div>
+            <div class="value" style="font-size:20px">${escapeHtml(computed.primaryContributor)}</div>
+            <div class="hint">
+                Diff (ΔP): ${computed.constituentDifference === null ? '—' : computed.constituentDifference.toFixed(2)}
+                &nbsp;|&nbsp; Method v${escapeHtml(computed.methodologyVersion)}
+            </div>
+            <button type="button" class="view-calc-btn" data-calc-key="pmoaPrimary">View Calculation</button>
+        </div>
+    `;
+
+    grid.innerHTML = constituentCards + primaryCard;
+    attachViewCalcHandlers(grid, computed);
 }
 
-function renderAdaptiveMatrix() {
-    const body = $('adaptiveMatrixBody');
-    if (!body) return;
-    const a = state.constituents[0].scores;
-    const b = state.constituents[1].scores;
-    body.innerHTML = '';
-
-    CRITERIA.forEach((c) => {
-        const av = Number(a[c.id]);
-        const bv = Number(b[c.id]);
-        let signal = 'Balanced';
-        if (av > bv) {
-            signal = `${state.constituents[0].name || 'Constituent A'} stronger`;
-        } else if (bv > av) {
-            signal = `${state.constituents[1].name || 'Constituent B'} stronger`;
-        }
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-            <td><strong>${escapeHtml(c.id)} — ${escapeHtml(c.name)}</strong></td>
-            <td>${av}</td>
-            <td>${bv}</td>
-            <td>${escapeHtml(signal)}</td>
-        `;
-        body.appendChild(tr);
-    });
-}
+/* =========================================================
+   SECTION 8 — DASHBOARD, TRANSPARENCY, ADAPTIVE MATRIX & HISTORY
+========================================================= */
 
 function renderAssessmentDashboard() {
-    const metrics = computeAssessmentMetrics(state);
-    Object.assign(state.metrics, metrics);
+    const computed = computeAllResults(state);
+    state.computed = computed;
 
-    setText('pmoaClassification', metrics.classification);
-    setText('pmoaConfidence', `${Math.round(metrics.pmoaConfidence)}%`);
-    if ($('pmoaConfidenceBar')) $('pmoaConfidenceBar').style.width = `${metrics.pmoaConfidence}%`;
-    setText('rciValue', Math.round(metrics.rci));
-    setText('pciValue', Math.round(metrics.pci));
-    if ($('rciBar')) $('rciBar').style.width = `${metrics.rci}%`;
-    if ($('pciBar')) $('pciBar').style.width = `${metrics.pci}%`;
+    const indicators = [
+        {
+            label: 'Product completeness',
+            value: `${Math.round(computed.productCompleteness.score)}%`,
+            hint: `${computed.productCompleteness.filledCount} / ${computed.productCompleteness.totalFields} fields`,
+            calcKey: 'productCompleteness'
+        },
+        {
+            label: 'Constituent completeness',
+            value: `${Math.round(computed.constituentCompleteness.score)}%`,
+            hint: `${computed.constituentCompleteness.filledCount} / ${computed.constituentCompleteness.totalFields} fields`,
+            calcKey: 'constituentCompleteness'
+        },
+        {
+            label: 'PMOA assessment',
+            value: computed.primaryScore === null ? 'Not Assessed' : `${computed.primaryScore.toFixed(2)}`,
+            hint: computed.primaryContributor,
+            calcKey: 'pmoaPrimary'
+        },
+        {
+            label: 'Evidence completeness',
+            value: `${Math.round(computed.evidenceCompleteness)}%`,
+            hint: `${computed.totalMissingCriteriaCount} unassessed score(s)`,
+            calcKey: 'evidenceCompleteness'
+        },
+        {
+            label: 'PMOA confidence',
+            value: `${Math.round(computed.pmoaConfidence)}%`,
+            hint: 'Conceptual PMOA-CI',
+            calcKey: 'pmoaConfidence'
+        },
+        {
+            label: 'RCI',
+            value: `${Math.round(computed.rci)}`,
+            hint: 'Regulatory Complexity (conceptual)',
+            calcKey: 'rci'
+        },
+        {
+            label: 'PCI',
+            value: `${Math.round(computed.pci)}`,
+            hint: 'Submission Clarity (conceptual)',
+            calcKey: 'pci'
+        },
+        {
+            label: 'Risk level',
+            value: computed.highestRiskConstituent ? computed.highestRiskConstituent.riskScore.toFixed(2) : 'Not Assessed',
+            hint: computed.highestRiskConstituent ? computed.highestRiskConstituent.riskClassification : 'C5 missing',
+            calcKey: 'riskOverall'
+        },
+        {
+            label: 'Module completion',
+            value: `${Math.round(computed.moduleCoverage)}%`,
+            hint: `${computed.uploadedModules} / 7 PA-ITD modules`,
+            calcKey: 'moduleCompletion'
+        },
+        {
+            label: 'Review status',
+            value: computed.reviewStatus,
+            hint: `Weights: ${state.weightConfig.approvalStatus}`,
+            calcKey: 'reviewStatus'
+        }
+    ];
 
-    renderAdaptiveMatrix();
+    const grid = $('dashboardIndicatorsGrid');
+    if (grid) {
+        grid.innerHTML = indicators
+            .map(
+                (ind) => `
+            <div class="metric">
+                <div class="label">${escapeHtml(ind.label)}</div>
+                <div class="value" style="font-size:${ind.value.length > 9 ? '18px' : '26px'}">${escapeHtml(ind.value)}</div>
+                <div class="hint">${escapeHtml(ind.hint)}</div>
+                <button type="button" class="view-calc-btn" data-calc-key="${escapeHtml(ind.calcKey)}">View Calculation</button>
+            </div>
+        `
+            )
+            .join('');
+        attachViewCalcHandlers(grid, computed);
+    }
 
+    renderCalculationTransparency(computed);
+    renderAdaptiveMatrix(computed);
+    renderAssessmentSummary(computed);
+    renderAssessmentHistory();
+}
+
+function renderCalculationTransparency(computed) {
+    const cardsEl = $('transparencySummaryCards');
+    if (cardsEl) {
+        const diffVal = computed.constituentDifference === null ? 'Unavailable' : computed.constituentDifference.toFixed(2);
+        cardsEl.innerHTML = `
+            <div class="metric">
+                <div class="label">Difference Between Constituents (ΔP)</div>
+                <div class="value">${escapeHtml(diffVal)}</div>
+                <div class="hint">Gap between top two assessed constituents</div>
+                <button type="button" class="view-calc-btn" data-calc-key="constituentDifference">View Calculation</button>
+            </div>
+            <div class="metric">
+                <div class="label">Separated Risk Score Range (R)</div>
+                <div class="value">${computed.highestRiskConstituent ? computed.highestRiskConstituent.riskScore.toFixed(2) : 'Not Assessed'}</div>
+                <div class="hint">R = w₅·C5 (excluded from PMOA P)</div>
+                <button type="button" class="view-calc-btn" data-calc-key="riskOverall">View Calculation</button>
+            </div>
+            <div class="metric">
+                <div class="label">Methodology &amp; Missing Evidence</div>
+                <div class="value" style="font-size:20px">v${escapeHtml(computed.methodologyVersion)}</div>
+                <div class="hint">${computed.totalMissingCriteriaCount} unassessed criterion slot(s) excluded</div>
+                <button type="button" class="view-calc-btn" data-calc-key="evidenceCompleteness">View Calculation</button>
+            </div>
+        `;
+        attachViewCalcHandlers(cardsEl, computed);
+    }
+
+    const head = $('transparencyTableHead');
+    const body = $('transparencyTableBody');
+    if (!head || !body) return;
+
+    head.innerHTML = `
+        <tr>
+            <th>Criterion</th>
+            <th>Domain</th>
+            <th>Normalized Weight</th>
+            ${computed.constituentResults.map((cr) => `<th>${escapeHtml(cr.name)}</th>`).join('')}
+        </tr>
+    `;
+
+    const rows = CRITERIA.map((c) => {
+        const weightDisplay =
+            c.domain === 'PMOA'
+                ? `${(computed.normalizedWeights.pmoaNormalized[c.id] * 100).toFixed(1)}% (PMOA)`
+                : `${(computed.normalizedWeights.schemaNormalized[c.id] * 100).toFixed(1)}% (Risk)`;
+
+        const cells = computed.constituentResults
+            .map((cr) => {
+                const b = cr.breakdown[c.id];
+                if (b.isMissing) {
+                    return `<td><span class="pill warn">Missing (Score 0)</span><br><small>Excluded</small></td>`;
+                }
+                return `<td><strong>Score ${b.score}/5</strong><br>Contribution: ${b.contribution.toFixed(3)}</td>`;
+            })
+            .join('');
+
+        return `
+            <tr>
+                <td><strong>${escapeHtml(c.id)}</strong> — ${escapeHtml(c.name)}</td>
+                <td>${escapeHtml(c.domain)}</td>
+                <td class="weight">${escapeHtml(weightDisplay)}</td>
+                ${cells}
+            </tr>
+        `;
+    }).join('');
+
+    const totalsRow = `
+        <tr>
+            <td colspan="3"><strong>Total Separated PMOA (P) / Risk (R)</strong></td>
+            ${computed.constituentResults
+                .map(
+                    (cr, idx) => `
+                <td>
+                    <strong>P = ${cr.pmoaScore === null ? 'Not Assessed' : cr.pmoaScore.toFixed(2)}</strong><br>
+                    <strong>R = ${cr.riskScore === null ? 'Not Assessed' : cr.riskScore.toFixed(2)}</strong><br>
+                    <small>Evidence: ${Math.round(cr.evidenceMetrics.completenessPct)}%</small><br>
+                    <button type="button" class="view-calc-btn" data-calc-key="pmoa_${idx}">View P</button>
+                    <button type="button" class="view-calc-btn" data-calc-key="risk_${idx}">View R</button>
+                </td>
+            `
+                )
+                .join('')}
+        </tr>
+    `;
+
+    body.innerHTML = rows + totalsRow;
+    attachViewCalcHandlers(body, computed);
+}
+
+function renderAdaptiveMatrix(computed) {
+    const head = $('adaptiveMatrixHead');
+    const body = $('adaptiveMatrixBody');
+    if (!head || !body) return;
+
+    head.innerHTML = `
+        <tr>
+            <th>Dimension</th>
+            ${computed.constituentResults.map((cr) => `<th>${escapeHtml(cr.name)}</th>`).join('')}
+            <th>Integrated Signal</th>
+        </tr>
+    `;
+
+    body.innerHTML = CRITERIA.map((c) => {
+        const scores = computed.constituentResults.map((cr) => ({
+            name: cr.name,
+            b: cr.breakdown[c.id]
+        }));
+        const assessed = scores.filter((s) => !s.b.isMissing);
+        let signal = 'Not Assessed';
+        if (assessed.length > 0) {
+            const maxScore = Math.max(...assessed.map((s) => s.b.score));
+            const leaders = assessed.filter((s) => s.b.score === maxScore).map((s) => s.name);
+            signal =
+                leaders.length === assessed.length && assessed.length > 1
+                    ? 'Balanced'
+                    : `${leaders.join(' & ')} strongest (${maxScore}/5)`;
+        }
+
+        const cells = scores
+            .map((s) =>
+                s.b.isMissing
+                    ? '<td><span class="pill warn">Missing (0)</span></td>'
+                    : `<td>${s.b.score} / 5</td>`
+            )
+            .join('');
+
+        return `
+            <tr>
+                <td><strong>${escapeHtml(c.id)} — ${escapeHtml(c.name)}</strong></td>
+                ${cells}
+                <td>${escapeHtml(signal)}</td>
+            </tr>
+        `;
+    }).join('');
+}
+
+function renderAssessmentSummary(computed) {
     const box = $('assessmentSummary');
     if (!box) return;
-    const primary =
-        metrics.pmoaA > metrics.pmoaB
-            ? state.constituents[0].name
-            : metrics.pmoaB > metrics.pmoaA
-                ? state.constituents[1].name
-                : 'Equal contribution';
+
+    const constituentAlerts = computed.constituentResults
+        .map(
+            (cr) => `
+        <div class="alert">
+            <strong>${escapeHtml(cr.name)}</strong> (${escapeHtml(cr.type || 'Type unset')}):
+            PMOA Score (P) = <strong>${cr.pmoaScore === null ? 'Not Assessed' : cr.pmoaScore.toFixed(2)}</strong>
+            | Separate Risk (R) = <strong>${cr.riskScore === null ? 'Not Assessed' : cr.riskScore.toFixed(2)}</strong>
+            | Missing criteria: <strong>${cr.missingCriteria.length ? escapeHtml(cr.missingCriteria.join(', ')) : 'None'}</strong>
+        </div>
+    `
+        )
+        .join('');
 
     box.innerHTML = `
-        <div class="alert good"><strong>Primary PMOA Contributor:</strong> ${escapeHtml(primary || '—')}</div>
-        <div class="alert"><strong>${escapeHtml(state.constituents[0].name || 'Constituent A')}</strong> weighted score = <strong>${metrics.pmoaA.toFixed(2)}</strong></div>
-        <div class="alert"><strong>${escapeHtml(state.constituents[1].name || 'Constituent B')}</strong> weighted score = <strong>${metrics.pmoaB.toFixed(2)}</strong></div>
-        <div class="alert"><strong>PMOA Confidence:</strong> ${Math.round(metrics.pmoaConfidence)}%</div>
+        <div class="alert good">
+            <strong>Primary PMOA Contributor:</strong> ${escapeHtml(computed.primaryContributor)}
+            (${escapeHtml(computed.classification)})
+        </div>
+        ${constituentAlerts}
+        <div class="alert warn"><strong>Disclaimer:</strong> ${escapeHtml(APP_META.methodologyDisclaimer)}</div>
     `;
 }
 
-function renderIntegratedDashboard() {
-    const metrics = computeAssessmentMetrics(state);
-    Object.assign(state.metrics, metrics);
+function renderAssessmentHistory() {
+    const body = $('assessmentHistoryBody');
+    if (!body) return;
 
-    setText('intClassification', metrics.classification);
-    setText('intConfidence', `${Math.round(metrics.pmoaConfidence)}%`);
-    setText('intRCI', Math.round(metrics.rci));
-    setText('intPCI', Math.round(metrics.pci));
+    if (!state.assessmentHistory.length) {
+        body.innerHTML = '<tr><td colspan="7">No snapshots saved yet. Click "+ Save Assessment Snapshot" to record PADE-001.</td></tr>';
+        return;
+    }
+
+    const canReview = canReviewAssessments(state.userRole);
+    body.innerHTML = state.assessmentHistory
+        .slice()
+        .reverse()
+        .map(
+            (item, revIdx) => {
+                const origIdx = state.assessmentHistory.length - 1 - revIdx;
+                return `
+                    <tr>
+                        <td><strong>${escapeHtml(item.id)}</strong></td>
+                        <td>${escapeHtml(item.date)}</td>
+                        <td>${escapeHtml(item.methodologyVersion)}</td>
+                        <td>${escapeHtml(item.primaryContributor)} (${item.primaryScore === null ? '—' : item.primaryScore.toFixed(2)})</td>
+                        <td>RCI: ${Math.round(item.rci)} / PCI: ${Math.round(item.pci)}</td>
+                        <td><span class="pill ${item.status === 'Approved' ? 'good' : item.status === 'Reviewed' ? 'info' : 'warn'}">${escapeHtml(item.status)}</span></td>
+                        <td>
+                            <button type="button" class="btn small" data-hist-status="${origIdx}" data-next="Reviewed" ${canReview ? '' : 'disabled'}>Mark Reviewed</button>
+                            <button type="button" class="btn small green" data-hist-status="${origIdx}" data-next="Approved" ${canApproveWeights(state.userRole) ? '' : 'disabled'}>Approve</button>
+                        </td>
+                    </tr>
+                `;
+            }
+        )
+        .join('');
+
+    body.querySelectorAll('[data-hist-status]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const idx = Number(btn.dataset.histStatus);
+            const next = btn.dataset.next;
+            if (state.assessmentHistory[idx]) {
+                state.assessmentHistory[idx].status = next;
+                state.reviewStatus = next;
+                renderAssessmentDashboard();
+            }
+        });
+    });
+}
+
+function saveAssessmentSnapshot() {
+    const computed = computeAllResults(state);
+    state.computed = computed;
+    const seq = String(state.assessmentHistory.length + 1).padStart(3, '0');
+    const snapshot = {
+        id: `PADE-${seq}`,
+        date: new Date().toLocaleString(),
+        methodologyVersion: computed.methodologyVersion,
+        primaryContributor: computed.primaryContributor,
+        primaryScore: computed.primaryScore,
+        rci: computed.rci,
+        pci: computed.pci,
+        status: state.reviewStatus || 'Draft'
+    };
+    state.assessmentHistory.push(snapshot);
+    renderAssessmentHistory();
+}
+
+/* =========================================================
+   INTEGRATED DASHBOARD
+========================================================= */
+
+function renderIntegratedDashboard() {
+    const computed = computeAllResults(state);
+    state.computed = computed;
+
+    setText('intClassification', `${computed.primaryContributor} (${computed.classification})`);
+    setText('intConfidence', `${Math.round(computed.pmoaConfidence)}%`);
+    setText('intRCI', Math.round(computed.rci));
+    setText('intPCI', Math.round(computed.pci));
     setText('intMedian', Math.round(state.twin.median));
     setText('intP90', Math.round(state.twin.p90));
     setText('intTwinSignal', state.twin.signal);
-    setText('intModuleCoverage', `${Math.round(metrics.moduleCoverage)}%`);
-    setText('intNameA', state.constituents[0].name || 'Constituent A');
-    setText('intNameB', state.constituents[1].name || 'Constituent B');
+    setText('intModuleCoverage', `${Math.round(computed.moduleCoverage)}%`);
 
+    const head = $('integratedScoreHead');
     const body = $('integratedScoreBody');
-    if (body) {
-        body.innerHTML = '';
-        CRITERIA.forEach((c) => {
-            const a = state.constituents[0].scores[c.id];
-            const b = state.constituents[1].scores[c.id];
-            const tr = document.createElement('tr');
-            tr.innerHTML = `
-                <td><strong>${escapeHtml(c.id)}</strong><br>${escapeHtml(c.name)}</td>
-                <td>${(c.weight * 100).toFixed(0)}%</td>
-                <td>Score: ${a}<br>Weighted: ${(a * c.weight).toFixed(2)}</td>
-                <td>Score: ${b}<br>Weighted: ${(b * c.weight).toFixed(2)}</td>
-            `;
-            body.appendChild(tr);
-        });
-        const total = document.createElement('tr');
-        total.innerHTML = `
-            <td><strong>Total Weighted Score</strong></td>
-            <td>100%</td>
-            <td><strong>${metrics.pmoaA.toFixed(2)}</strong></td>
-            <td><strong>${metrics.pmoaB.toFixed(2)}</strong></td>
+    if (head && body) {
+        head.innerHTML = `
+            <tr>
+                <th>Criterion</th>
+                <th>Schema Weight</th>
+                ${computed.constituentResults.map((cr) => `<th>${escapeHtml(cr.name)}</th>`).join('')}
+            </tr>
         `;
-        body.appendChild(total);
+        const rows = CRITERIA.map((c) => {
+            const w = computed.normalizedWeights.schemaNormalized[c.id];
+            const cells = computed.constituentResults
+                .map((cr) => {
+                    const b = cr.breakdown[c.id];
+                    return b.isMissing
+                        ? '<td><span class="pill warn">Missing (0)</span></td>'
+                        : `<td>Score: ${b.score}<br>Contrib: ${b.contribution.toFixed(3)}</td>`;
+                })
+                .join('');
+            return `<tr><td><strong>${escapeHtml(c.id)}</strong> (${escapeHtml(c.domain)})<br>${escapeHtml(c.name)}</td><td>${(w * 100).toFixed(1)}%</td>${cells}</tr>`;
+        }).join('');
+
+        const summaryRow = `
+            <tr>
+                <td colspan="2"><strong>Separated Totals</strong></td>
+                ${computed.constituentResults
+                    .map(
+                        (cr) => `
+                    <td>
+                        <strong>PMOA (P): ${cr.pmoaScore === null ? 'Not Assessed' : cr.pmoaScore.toFixed(2)}</strong><br>
+                        <strong>Risk (R): ${cr.riskScore === null ? 'Not Assessed' : cr.riskScore.toFixed(2)}</strong>
+                    </td>
+                `
+                    )
+                    .join('')}
+            </tr>
+        `;
+        body.innerHTML = rows + summaryRow;
     }
 
     const recBox = $('finalRecommendations');
     if (recBox) {
         const recs = [];
-        if (metrics.moduleCoverage < 100) {
-            recs.push({ cls: 'warn', text: 'Complete the missing PA-ITD M0–M6 documentation modules.' });
+        if (computed.totalMissingCriteriaCount > 0) {
+            recs.push({ cls: 'warn', text: `${computed.totalMissingCriteriaCount} criterion score(s) are unassessed (0) and excluded; provide supporting evidence to complete evaluation.` });
         }
-        if (metrics.pmoaConfidence < 70) {
-            recs.push({ cls: 'warn', text: 'Strengthen evidence and assessment justification to improve PMOA confidence.' });
+        if (computed.moduleCoverage < 100) {
+            recs.push({ cls: 'warn', text: 'Complete missing PA-ITD M0–M6 documentation modules.' });
+        }
+        if (computed.pmoaConfidence < 70) {
+            recs.push({ cls: 'warn', text: 'Strengthen evidence metadata and justifications to increase PMOA confidence.' });
         }
         recs.push(
-            metrics.rci >= 70
+            computed.rci >= 70
                 ? { cls: 'danger', text: 'High regulatory complexity signal detected by the conceptual index.' }
                 : { cls: 'good', text: 'Regulatory complexity is not classified as high by the conceptual index.' }
         );
@@ -332,11 +1135,13 @@ function renderIntegratedDashboard() {
                 ? { cls: 'danger', text: 'Digital Twin indicates an elevated delay signal under the selected scenario.' }
                 : { cls: 'good', text: 'Digital Twin does not indicate a high delay signal under the selected scenario.' }
         );
-        recBox.innerHTML = recs
-            .map((r) => `<div class="alert ${r.cls}">${escapeHtml(r.text)}</div>`)
-            .join('');
+        recBox.innerHTML = recs.map((r) => `<div class="alert ${r.cls}">${escapeHtml(r.text)}</div>`).join('');
     }
 }
+
+/* =========================================================
+   APP LIFECYCLE & ROUTING
+========================================================= */
 
 function enterWorkspace() {
     state.inWorkspace = true;
@@ -344,6 +1149,9 @@ function enterWorkspace() {
     $('publicShell')?.classList.add('hidden');
     $('thankYouPage')?.classList.remove('active');
     $('app')?.classList.add('active');
+    if ($('activeRoleSwitcher')) $('activeRoleSwitcher').value = state.userRole;
+    renderSetupStaticControls();
+    renderConstituentCards();
     navigateWorkspace('setup');
 }
 
@@ -365,43 +1173,44 @@ function triggerPrintReport() {
 function bootstrap() {
     syncDocumentTitle();
 
-    // Render SVG brand marks
-    const navMark = $('navLogoMark');
-    const sideMark = $('sideLogoMark');
-    if (navMark) navMark.innerHTML = renderLogoSvg(42, 'nav');
-    if (sideMark) sideMark.innerHTML = renderLogoSvg(36, 'side');
+    if ($('navLogoMark')) $('navLogoMark').innerHTML = renderLogoSvg(42, 'nav');
+    if ($('sideLogoMark')) $('sideLogoMark').innerHTML = renderLogoSvg(36, 'side');
 
-    // Render public pages & welcome features
     const openLoginModal = () => {
         show('loginModal');
         $('loginEmail')?.focus();
     };
 
-    renderWelcomeFeatures($('featureStrip'), (view, anchor) => {
-        navigatePublic(view, anchor);
-    });
+    const returnFromMethodology = () => {
+        if (state.inWorkspace) {
+            $('publicShell')?.classList.add('hidden');
+            $('app')?.classList.add('active');
+            navigateWorkspace('dashboard');
+        } else {
+            navigatePublic('architecture');
+        }
+    };
+
+    renderWelcomeFeatures($('featureStrip'), (view, anchor) => navigatePublic(view, anchor));
     renderArchitecturePage($('public-architecture'), openLoginModal, (v) => navigatePublic(v));
     renderAboutPage($('public-about'), (v) => navigatePublic(v));
     renderCreditsPage($('public-credits'));
     renderReleaseHistoryPage($('public-releases'));
     renderPrivacyPage($('public-privacy'));
     renderDisclaimerPage($('public-disclaimer'));
+    renderRciMethodologyPage($('public-rci-methodology'), returnFromMethodology);
+    renderPciMethodologyPage($('public-pci-methodology'), returnFromMethodology);
 
-    // Render global copyright footer across public shell, workspace, and thank-you view
     renderGlobalFooter($('publicFooter'), (v) => navigatePublic(v));
     renderGlobalFooter($('appFooter'), (v) => exitToPublic(v));
     renderGlobalFooter($('thankFooter'), (v) => exitToPublic(v));
 
-    // Top navbar navigation
     $('brandHomeBtn')?.addEventListener('click', () => navigatePublic('home'));
     document.querySelectorAll('[data-nav-view]').forEach((btn) => {
         btn.addEventListener('click', () => {
             const target = btn.dataset.navView;
-            if (target === 'features') {
-                navigatePublic('home', 'featuresSection');
-            } else {
-                navigatePublic(target);
-            }
+            if (target === 'features') navigatePublic('home', 'featuresSection');
+            else navigatePublic(target);
         });
     });
 
@@ -409,24 +1218,45 @@ function bootstrap() {
     $('navLoginBtn')?.addEventListener('click', openLoginModal);
     $('loginBtn')?.addEventListener('click', openLoginModal);
 
-    // Keyboard Escape to close modals
+    $('closeCalcModal')?.addEventListener('click', closeCalculationModal);
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
             hide('loginModal');
             hide('verificationSuccessModal');
+            closeCalculationModal();
         }
     });
 
     initAuthHandlers({ onAuthenticated: enterWorkspace });
 
-    // Workspace workflow handlers
+    // Role switcher in workspace topbar
+    $('activeRoleSwitcher')?.addEventListener('change', (e) => {
+        state.userRole = e.target.value;
+        setText('sessionUserEmail', `${state.email || 'Guest'} (${state.userRole})`);
+        renderWeightSettingsPanel();
+        if (state.activePage === 'dashboard') renderAssessmentDashboard();
+    });
+
+    // Setup controls
+    $('addConstituentBtn')?.addEventListener('click', () => {
+        state.constituents.push(createConstituent(state.constituents.length));
+        renderConstituentCards();
+    });
+
     $('continueToMatrix')?.addEventListener('click', () => {
-        if (!constituentsValid()) return;
+        if (!runSetupValidation()) return;
+        renderMatrixAndWeights();
         navigateWorkspace('matrix');
     });
 
+    // Weight panel controls
+    $('applyWeightsBtn')?.addEventListener('click', applyCustomWeights);
+    $('resetWeightsBtn')?.addEventListener('click', resetWeightsToDefault);
+    $('approveWeightsBtn')?.addEventListener('click', () => updateWeightApproval('Approved'));
+    $('rejectWeightsBtn')?.addEventListener('click', () => updateWeightApproval('Rejected'));
+
     $('matrixProceed')?.addEventListener('click', () => {
-        if (!constituentsValid()) {
+        if (!runSetupValidation()) {
             navigateWorkspace('setup');
             return;
         }
@@ -435,9 +1265,6 @@ function bootstrap() {
     });
 
     $('assessmentProceed')?.addEventListener('click', () => {
-        state.constituents[0].evidence = ($('evidenceA')?.value || '').trim();
-        state.constituents[1].evidence = ($('evidenceB')?.value || '').trim();
-        updateLivePMOA();
         renderModules();
         navigateWorkspace('modules');
     });
@@ -447,9 +1274,21 @@ function bootstrap() {
         navigateWorkspace('dashboard');
     });
 
+    $('openRciMethodBtn')?.addEventListener('click', () => {
+        $('app')?.classList.remove('active');
+        $('publicShell')?.classList.remove('hidden');
+        navigatePublic('rci-methodology');
+    });
+    $('openPciMethodBtn')?.addEventListener('click', () => {
+        $('app')?.classList.remove('active');
+        $('publicShell')?.classList.remove('hidden');
+        navigatePublic('pci-methodology');
+    });
+
+    $('saveAssessmentSnapshotBtn')?.addEventListener('click', saveAssessmentSnapshot);
+
     $('dashboardProceed')?.addEventListener('click', () => {
-        const metrics = computeAssessmentMetrics(state);
-        Object.assign(state.metrics, metrics);
+        state.computed = computeAllResults(state);
         navigateWorkspace('twin');
     });
 
@@ -476,29 +1315,24 @@ function bootstrap() {
 
     $('backWelcomeBtn')?.addEventListener('click', () => {
         resetState();
-        ['productName', 'intendedUse', 'targetSite', 'constNameA', 'constNameB', 'evidenceA', 'evidenceB'].forEach(
-            (id) => setValue(id, '')
-        );
-        setValue('productCategory', '');
-        setValue('constTypeA', '');
-        setValue('constTypeB', '');
-        setText('constituentStatus', 'Please select both constituents.');
-        $('constituentStatus')?.classList.remove('good');
-        $('constituentStatus')?.classList.add('warn');
+        renderSetupStaticControls();
+        renderConstituentCards();
+        renderMatrixAndWeights();
         renderAssessment();
         renderModules();
         exitToPublic('home');
     });
 
-    // Sidebar navigation with workflow guards
+    // Sidebar navigation with validation guards
     document.querySelectorAll('.side-menu button[data-page]').forEach((btn) => {
         btn.addEventListener('click', () => {
             const page = btn.dataset.page;
             if (page === 'matrix' || page === 'assessment') {
-                if (!constituentsValid()) {
+                if (!runSetupValidation()) {
                     navigateWorkspace('setup');
                     return;
                 }
+                if (page === 'matrix') renderMatrixAndWeights();
                 if (page === 'assessment') renderAssessment();
             } else if (page === 'modules') {
                 renderModules();
@@ -519,20 +1353,31 @@ function bootstrap() {
         });
     });
 
-    // Sidebar governance shortcuts
     document.querySelectorAll('.side-menu button[data-exit-public]').forEach((btn) => {
-        btn.addEventListener('click', () => exitToPublic(btn.dataset.exitPublic));
+        btn.addEventListener('click', () => {
+            $('app')?.classList.remove('active');
+            $('publicShell')?.classList.remove('hidden');
+            navigatePublic(btn.dataset.exitPublic);
+        });
     });
 
-    // Live setup bindings
-    ['productName', 'productCategory', 'intendedUse', 'targetSite', 'constTypeA', 'constNameA', 'constTypeB', 'constNameB'].forEach(
-        (id) => {
-            $(id)?.addEventListener('input', readSetup);
-            $(id)?.addEventListener('change', readSetup);
-        }
-    );
+    // Live setup field sync
+    [
+        'productName',
+        'productInternalId',
+        'productCategory',
+        'productVersion',
+        'productDescription',
+        'intendedUse',
+        'routeOfAdministration',
+        'dosageForm',
+        'siteOfAction',
+        'developmentStage'
+    ].forEach((id) => {
+        $(id)?.addEventListener('input', readProductFields);
+        $(id)?.addEventListener('change', readProductFields);
+    });
 
-    // Handle direct route entry & browser Back/Forward
     const initialView = ROUTE_TO_VIEW[window.location.pathname] || 'home';
     navigatePublic(initialView, null, false);
     window.addEventListener('popstate', () => {
@@ -542,6 +1387,9 @@ function bootstrap() {
         }
     });
 
+    renderSetupStaticControls();
+    renderConstituentCards();
+    renderMatrixAndWeights();
     renderAssessment();
     renderModules();
     renderAssessmentDashboard();

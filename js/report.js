@@ -7,7 +7,7 @@
 
 import { APP_META, CRITERIA, MODULE_INFO } from './config.js';
 import { state } from './state.js';
-import { computeAssessmentMetrics } from './calculations.js';
+import { computeAllResults } from './calculations.js';
 import { $, escapeHtml, renderLogoSvg } from './ui.js';
 
 function renderReportPageHeader(title, subtitle, generatedAt, pageNum, totalPages) {
@@ -44,22 +44,18 @@ function renderReportPageFooter(pageNum, totalPages) {
 }
 
 export function buildReport() {
-    const metrics = computeAssessmentMetrics(state);
-    Object.assign(state.metrics, metrics);
+    const results = computeAllResults(state);
+    state.computed = results;
 
     const report = $('reportPrintArea');
     if (!report) return;
 
     const totalPages = 5;
     const date = new Date().toLocaleString();
-    const a = metrics.pmoaA;
-    const b = metrics.pmoaB;
-    const primaryName =
-        a > b
-            ? state.constituents[0].name || 'Constituent A'
-            : b > a
-                ? state.constituents[1].name || 'Constituent B'
-                : 'Equal contribution';
+    const diffText = results.constituentDifference === null ? '—' : results.constituentDifference.toFixed(2);
+    const riskSummaryText = results.highestRiskConstituent
+        ? `${results.highestRiskConstituent.riskScore.toFixed(2)} (${results.highestRiskConstituent.riskClassification})`
+        : 'Not Assessed';
 
     const moduleRows = Object.keys(MODULE_INFO)
         .map((code) => {
@@ -75,21 +71,44 @@ export function buildReport() {
         })
         .join('');
 
+    const constituentRows = results.constituentResults
+        .map((cr, idx) => {
+            const c = state.constituents[idx] || {};
+            return `
+                <tr>
+                    <td>${escapeHtml(cr.id || String.fromCharCode(65 + idx))}</td>
+                    <td>${escapeHtml(c.role || '—')}</td>
+                    <td>${escapeHtml(cr.type || '—')}</td>
+                    <td>${escapeHtml(cr.name)}</td>
+                    <td>${cr.pmoaScore === null ? 'Not Assessed (Missing)' : cr.pmoaScore.toFixed(2)}</td>
+                    <td>${cr.riskScore === null ? 'Not Assessed (Missing)' : `${cr.riskScore.toFixed(2)} (C5=${cr.riskRawScore})`}</td>
+                </tr>
+            `;
+        })
+        .join('');
+
     const criterionRows = CRITERIA.map((c) => {
-        const av = state.constituents[0].scores[c.id];
-        const bv = state.constituents[1].scores[c.id];
+        const w = results.normalizedWeights.schemaNormalized[c.id];
+        const perConstCells = results.constituentResults
+            .map((cr) => {
+                const b = cr.breakdown[c.id];
+                if (b.isMissing) return '<td>Not Assessed (Missing)</td>';
+                return `<td>Score: ${b.score}/5<br>Contrib: ${b.contribution.toFixed(3)}</td>`;
+            })
+            .join('');
         return `
             <tr>
-                <td>${escapeHtml(c.id)}</td>
+                <td>${escapeHtml(c.id)} (${escapeHtml(c.domain)})</td>
                 <td>${escapeHtml(c.name)}</td>
-                <td>${(c.weight * 100).toFixed(0)}%</td>
-                <td>${av}</td>
-                <td>${(av * c.weight).toFixed(2)}</td>
-                <td>${bv}</td>
-                <td>${(bv * c.weight).toFixed(2)}</td>
+                <td>${(w * 100).toFixed(1)}%</td>
+                ${perConstCells}
             </tr>
         `;
     }).join('');
+
+    const constituentHeaderCells = results.constituentResults
+        .map((cr) => `<th>${escapeHtml(cr.name)}</th>`)
+        .join('');
 
     const pathwayRows = state.twin.pathways
         .map(
@@ -117,63 +136,51 @@ export function buildReport() {
                 <h2>Executive Summary</h2>
                 <p>
                     This report presents the integrated PADE assessment under the ${escapeHtml(APP_META.frameworkName)}
-                    framework for the defined combination product, combining constituent PMOA evaluation, documentation
-                    readiness, experimental regulatory indices, and conceptual Digital Regulatory Twin outputs.
+                    framework (Methodology v${escapeHtml(results.methodologyVersion)}) using separated AW-PMOA scoring (C1–C4)
+                    and Regulatory Risk scoring (C5).
                 </p>
                 <div class="report-kpis" style="margin-top:16px">
-                    <div class="report-kpi"><small>PMOA Classification</small><strong>${escapeHtml(metrics.classification)}</strong></div>
-                    <div class="report-kpi"><small>PMOA Confidence</small><strong>${Math.round(metrics.pmoaConfidence)}%</strong></div>
-                    <div class="report-kpi"><small>RCI (Conceptual)</small><strong>${Math.round(metrics.rci)}</strong></div>
-                    <div class="report-kpi"><small>PCI (Conceptual)</small><strong>${Math.round(metrics.pci)}</strong></div>
+                    <div class="report-kpi"><small>Primary PMOA</small><strong>${escapeHtml(results.primaryContributor)}</strong></div>
+                    <div class="report-kpi"><small>PMOA Confidence</small><strong>${Math.round(results.pmoaConfidence)}%</strong></div>
+                    <div class="report-kpi"><small>RCI (Conceptual)</small><strong>${Math.round(results.rci)}</strong></div>
+                    <div class="report-kpi"><small>PCI (Conceptual)</small><strong>${Math.round(results.pci)}</strong></div>
                 </div>
-                <h2>Product Identity</h2>
+                <h2>Product Identity (12 Parameters)</h2>
                 <table>
-                    <tr><th>Parameter</th><th>Value</th></tr>
-                    <tr><td>Product Name</td><td>${escapeHtml(state.product.name || '—')}</td></tr>
-                    <tr><td>Category</td><td>${escapeHtml(state.product.category || '—')}</td></tr>
-                    <tr><td>Intended Use</td><td>${escapeHtml(state.product.intendedUse || '—')}</td></tr>
-                    <tr><td>Site of Action</td><td>${escapeHtml(state.product.targetSite || '—')}</td></tr>
+                    <tr><th>Parameter</th><th>Value</th><th>Parameter</th><th>Value</th></tr>
+                    <tr><td>Product Name</td><td>${escapeHtml(state.product.name || '—')}</td><td>Internal ID</td><td>${escapeHtml(state.product.internalId || '—')}</td></tr>
+                    <tr><td>Category</td><td>${escapeHtml(state.product.category || '—')}</td><td>Product Version</td><td>${escapeHtml(state.product.version || '—')}</td></tr>
+                    <tr><td>Route</td><td>${escapeHtml(state.product.routeOfAdministration || '—')}</td><td>Dosage Form</td><td>${escapeHtml(state.product.dosageForm || '—')}</td></tr>
+                    <tr><td>Site of Action</td><td>${escapeHtml(state.product.siteOfAction || '—')}</td><td>Development Stage</td><td>${escapeHtml(state.product.developmentStage || '—')}</td></tr>
+                    <tr><td>Intended Use</td><td colspan="3">${escapeHtml(state.product.intendedUse || '—')}</td></tr>
+                    <tr><td>Jurisdictions</td><td colspan="3">${escapeHtml((state.product.targetJurisdictions || []).join(', ') || '—')}</td></tr>
                 </table>
-                <h2>Constituents</h2>
+                <h2>Configured Constituents (${results.constituentResults.length})</h2>
                 <table>
-                    <tr><th>Role</th><th>Type</th><th>Name</th><th>Weighted Score</th></tr>
-                    <tr><td>A</td><td>${escapeHtml(state.constituents[0].type || '—')}</td><td>${escapeHtml(state.constituents[0].name || '—')}</td><td>${a.toFixed(2)}</td></tr>
-                    <tr><td>B</td><td>${escapeHtml(state.constituents[1].type || '—')}</td><td>${escapeHtml(state.constituents[1].name || '—')}</td><td>${b.toFixed(2)}</td></tr>
+                    <tr><th>ID</th><th>Role</th><th>Type</th><th>Name</th><th>PMOA Score (P)</th><th>Separate Risk (R)</th></tr>
+                    ${constituentRows}
                 </table>
-                <h2>Primary Contributor</h2>
-                <p>${escapeHtml(primaryName)}</p>
+                <p style="margin-top:8px"><strong>Constituent Score Difference (ΔP):</strong> ${escapeHtml(diffText)} | <strong>Max Risk Signal:</strong> ${escapeHtml(riskSummaryText)}</p>
             </div>
             ${renderReportPageFooter(1, totalPages)}
         </div>
 
         <div class="report-page">
             <div class="report-body">
-                ${renderReportPageHeader('C1–C5 AW-PMOA Matrix & Assessment', APP_META.subtitle, date, 2, totalPages)}
+                ${renderReportPageHeader('C1–C5 AW-PMOA & Risk Separation Matrix', APP_META.subtitle, date, 2, totalPages)}
                 <table>
-                    <tr>
-                        <th>Criterion</th><th>Weight</th>
-                        <th>Constituent A Score</th><th>A Weighted</th>
-                        <th>Constituent B Score</th><th>B Weighted</th>
-                    </tr>
+                    <tr><th>Criterion</th><th>Name</th><th>Schema Weight</th>${constituentHeaderCells}</tr>
                     ${criterionRows}
                 </table>
-                <h2>Formula (Methodology v${escapeHtml(metrics.methodologyVersion)})</h2>
+                <h2>Separated Methodology Formulas (v${escapeHtml(results.methodologyVersion)})</h2>
                 <div class="report-formula">
-                    Weighted Score = (C1 × 0.30) + (C2 × 0.25) + (C3 × 0.15) + (C4 × 0.10) + (C5 × 0.20)
+                    PMOA Score  P = Σ(w_i · C_i) / Σ(w_i) over assessed C1–C4 (default: (0.30·C1 + 0.25·C2 + 0.15·C3 + 0.10·C4) / 0.80)<br>
+                    Risk Score  R = w_5 · C5  (default: 0.20 · C5 — reported separately, never inside P)
                 </div>
                 <p>
-                    Proposed PADE methodology — conceptual / experimental and not an FDA-prescribed formula.
-                    C5 is an integrated regulatory-risk dimension rather than a direct therapeutic MOA criterion.
+                    Score 0 ("No evidence / not assessed") is excluded from calculation and flagged as missing rather than treated as zero contribution.
+                    Weight Configuration Status: ${escapeHtml(state.weightConfig.approvalStatus)} (${escapeHtml(state.weightConfig.reason)}).
                 </p>
-                <h2>C1–C5 Definitions</h2>
-                <table>
-                    <tr><th>Criterion</th><th>Definition</th><th>Score 1</th><th>Score 3</th><th>Score 5</th></tr>
-                    <tr><td>C1</td><td>Mechanism-of-Action Strength</td><td>Minimal / indirect</td><td>Meaningful</td><td>Direct / dominant</td></tr>
-                    <tr><td>C2</td><td>Therapeutic Contribution</td><td>Negligible</td><td>Material / shared</td><td>Dominant</td></tr>
-                    <tr><td>C3</td><td>Duration of Therapeutic Action</td><td>Transient</td><td>Intermediate</td><td>Prolonged / decisive</td></tr>
-                    <tr><td>C4</td><td>Site of Action</td><td>No meaningful specificity</td><td>Relevant site</td><td>Dominant / site-specific</td></tr>
-                    <tr><td>C5</td><td>Risk Contribution</td><td>Minimal</td><td>Moderate / material</td><td>Critical / high</td></tr>
-                </table>
             </div>
             ${renderReportPageFooter(2, totalPages)}
         </div>
@@ -185,22 +192,20 @@ export function buildReport() {
                     <tr><th>Module</th><th>Description</th><th>Status</th><th>File</th></tr>
                     ${moduleRows}
                 </table>
-                <h2>Documentation Metrics</h2>
+                <h2>Completeness &amp; Readiness Metrics</h2>
                 <div class="report-kpis">
-                    <div class="report-kpi"><small>Module Coverage</small><strong>${Math.round(metrics.moduleCoverage)}%</strong></div>
-                    <div class="report-kpi"><small>Evidence Coverage</small><strong>${Math.round(metrics.evidenceCoverage)}%</strong></div>
-                    <div class="report-kpi"><small>Doc Readiness</small><strong>${Math.round(metrics.documentationReadiness)}%</strong></div>
-                    <div class="report-kpi"><small>PMOA Evidence</small><strong>${Math.round(metrics.pmoaEvidence)}%</strong></div>
+                    <div class="report-kpi"><small>Product Completeness</small><strong>${Math.round(results.productCompleteness.score)}%</strong></div>
+                    <div class="report-kpi"><small>Constituent Completeness</small><strong>${Math.round(results.constituentCompleteness.score)}%</strong></div>
+                    <div class="report-kpi"><small>Evidence Completeness</small><strong>${Math.round(results.evidenceCompleteness)}%</strong></div>
+                    <div class="report-kpi"><small>Module Coverage</small><strong>${Math.round(results.moduleCoverage)}%</strong></div>
                 </div>
                 <h2>Regulatory Complexity Index (RCI)</h2>
-                <div class="report-formula">RCI = 0.25E + 0.20J + 0.20C + 0.15S + 0.20M</div>
-                <p>E = evidence completeness; J = justification completeness; C = C1–C5 consistency; S = source quality; M = module coverage.</p>
+                <div class="report-formula">RCI = 0.25E + 0.20J + 0.20C + 0.15S + 0.20M = ${results.rci.toFixed(2)}</div>
+                <p>E=${results.rciVariables.E.toFixed(1)}, J=${results.rciVariables.J.toFixed(1)}, C=${results.rciVariables.C.toFixed(1)}, S=${results.rciVariables.S.toFixed(1)}, M=${results.rciVariables.M.toFixed(1)}</p>
                 <h2>Submission Clarity Index (PCI)</h2>
-                <div class="report-formula">PCI = 0.20P + 0.20K + 0.20A + 0.20D + 0.20G</div>
-                <p>P = product identity; K = constituents; A = PMOA assessment; D = documentation; G = global/lifecycle readiness.</p>
-                <h2>PMOA Confidence Index</h2>
-                <div class="report-formula">PMOA-CI = 0.40(Evidence) + 0.30(Consistency) + 0.30(Assessment Completeness)</div>
-                <p>${escapeHtml(APP_META.methodologyDisclaimer)}</p>
+                <div class="report-formula">PCI = 0.20P + 0.20K + 0.20A + 0.20D + 0.20G = ${results.pci.toFixed(2)}</div>
+                <p>P=${results.pciVariables.P.toFixed(1)}, K=${results.pciVariables.K.toFixed(1)}, A=${results.pciVariables.A.toFixed(1)}, D=${results.pciVariables.D.toFixed(1)}, G=${results.pciVariables.G.toFixed(1)}</p>
+                <p style="margin-top:8px">${escapeHtml(APP_META.methodologyDisclaimer)}</p>
             </div>
             ${renderReportPageFooter(3, totalPages)}
         </div>
@@ -219,12 +224,6 @@ export function buildReport() {
                     <tr><th>Jurisdiction</th><th>Conceptual Baseline</th><th>Simulated Median</th><th>Signal</th></tr>
                     ${pathwayRows || '<tr><td colspan="4">Digital Twin not yet executed.</td></tr>'}
                 </table>
-                <h2>Simulation Method & Limitations</h2>
-                <p>
-                    Conceptual demonstration simulation combining seeded Monte Carlo jitter with complexity and
-                    documentation readiness adjustments. Outputs are exploratory only and do not constitute validated
-                    regulatory approval-time predictions.
-                </p>
             </div>
             ${renderReportPageFooter(4, totalPages)}
         </div>
@@ -235,24 +234,24 @@ export function buildReport() {
                 <h2>Consolidated Indicators</h2>
                 <table>
                     <tr><th>Indicator</th><th>Result</th></tr>
-                    <tr><td>PMOA Classification</td><td>${escapeHtml(metrics.classification)}</td></tr>
-                    <tr><td>PMOA Confidence Index</td><td>${Math.round(metrics.pmoaConfidence)}%</td></tr>
-                    <tr><td>Regulatory Complexity Index (RCI)</td><td>${Math.round(metrics.rci)}</td></tr>
-                    <tr><td>Submission Clarity Index (PCI)</td><td>${Math.round(metrics.pci)}</td></tr>
-                    <tr><td>Module Coverage</td><td>${Math.round(metrics.moduleCoverage)}%</td></tr>
-                    <tr><td>Digital Twin Median (Conceptual)</td><td>${Math.round(state.twin.median)} days</td></tr>
-                    <tr><td>Digital Twin P90 (Conceptual)</td><td>${Math.round(state.twin.p90)} days</td></tr>
+                    <tr><td>PMOA Classification</td><td>${escapeHtml(results.classification)} (${escapeHtml(results.primaryContributor)})</td></tr>
+                    <tr><td>Separated Risk Signal</td><td>${escapeHtml(riskSummaryText)}</td></tr>
+                    <tr><td>Missing Criterion Scores</td><td>${results.totalMissingCriteriaCount} unassessed (excluded)</td></tr>
+                    <tr><td>PMOA Confidence Index</td><td>${Math.round(results.pmoaConfidence)}%</td></tr>
+                    <tr><td>Regulatory Complexity Index (RCI)</td><td>${Math.round(results.rci)}</td></tr>
+                    <tr><td>Submission Clarity Index (PCI)</td><td>${Math.round(results.pci)}</td></tr>
+                    <tr><td>Review Status</td><td>${escapeHtml(results.reviewStatus)}</td></tr>
                 </table>
-                <h2>Methodology & Regulatory Disclaimer</h2>
+                <h2>Methodology &amp; Regulatory Disclaimer</h2>
                 <p>${escapeHtml(APP_META.methodologyDisclaimer)}</p>
                 <p style="margin-top:8px">${escapeHtml(APP_META.disclaimer)}</p>
-                <h2>Audit & Ownership Record</h2>
+                <h2>Audit &amp; Ownership Record</h2>
                 <p>
                     Software: ${escapeHtml(APP_META.productBanner)}<br>
                     Author / Copyright Owner: ${escapeHtml(APP_META.author)} (${escapeHtml(APP_META.copyrightNotice)})<br>
-                    Methodology Version: ${escapeHtml(metrics.methodologyVersion)}<br>
+                    Methodology Version: ${escapeHtml(results.methodologyVersion)}<br>
                     Generated: ${escapeHtml(date)}<br>
-                    User: ${escapeHtml(state.email || '—')}
+                    User: ${escapeHtml(state.email || '—')} (${escapeHtml(state.userRole)})
                 </p>
             </div>
             ${renderReportPageFooter(5, totalPages)}
