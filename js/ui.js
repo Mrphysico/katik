@@ -416,7 +416,7 @@ export function renderCreditsPage(container) {
             </div>
 
             <div class="card">
-                <h2>Original Software Modules (${escapeHtml(APP_META.copyrightNotice)})</h2>
+                <h2>Original Software Modules (© ${APP_META.copyrightYear} ${escapeHtml(moduleCreditsLabel)}. All Rights Reserved.)</h2>
                 <div class="table-wrap" style="margin-top:12px">
                     <table>
                         <thead><tr><th>Module / Asset</th><th>Purpose</th><th>Author / Contributors</th></tr></thead>

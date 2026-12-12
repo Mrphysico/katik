@@ -2,11 +2,11 @@
 
 - **Product:** PADE | PA-ITD Digital Regulatory Twin (Version 1.0.0)
 - **Author / Owner (Config Constant):** Atharva Joshi
-- **Generated On:** 2026-12-12T13:22:55.590Z
+- **Generated On:** 2026-12-12T13:28:31.774Z
 - **Rule 70(5) Deposit Mode:** First 10 Pages (1-10) + Last 10 Pages (191-200) of 200 total source pages
-- **Exported PDF File:** `PADE_v1.0.0_Rule70_Source_Code.pdf` (20 pages, 55.4 KB / 56737 bytes — strictly under 10 MB limit)
-- **Exported PDF SHA-256:** `6fd3cb8d089c45f6d0f4d96e519256006d784769075bc21ce8a5fcf4a3aa13eb`
-- **Total Original Source Files Included:** 25 files (12305 raw lines, 13199 wrapped monospace lines across 200 A4 source pages)
+- **Exported PDF File:** `PADE_v1.0.0_Rule70_Source_Code.pdf` (20 pages, 55.4 KB / 56745 bytes — strictly under 10 MB limit)
+- **Exported PDF SHA-256:** `628c8d0a6371e5759a94af7df2df43568868a40be0445d8f7b22e3d72fb80296`
+- **Total Original Source Files Included:** 25 files (12305 raw lines, 13200 wrapped monospace lines across 200 A4 source pages)
 - **Redactions:** None. All source code in the exported first 10 and last 10 pages is unredacted (only non-Latin1 UI symbols are ASCII-transliterated for Courier PDF font compatibility).
 - **Baseline Archive:** Original single-file prototype v0.1 (`nootp file.txt`, 5,414 lines) is preserved untouched in `legacy/nootp file.txt`.
 
@@ -27,7 +27,7 @@
 | 11 | `js/report.js` | 667 | 33640 | `f97ba427f5d879fcb25c8dc0e38841b5f378bdddb0bc0995e03f91e9339d9f94` |
 | 12 | `js/auth.js` | 594 | 21573 | `610a437172a796ab5b61f0559471e73dd8808bfba4a0b742defe0691b01c844f` |
 | 13 | `js/storage.js` | 801 | 34297 | `2f91b1a824f2301393d2d5a86691198321a0bb52e0f7ab8666a7bf5a0fd9d572` |
-| 14 | `js/ui.js` | 715 | 33959 | `89995fb4cf76ae358cdfc23e78986b342ca71aa63497a5d9ef6b2df97638eb8c` |
+| 14 | `js/ui.js` | 715 | 34004 | `05cdaf7157f357172a658f1db2b85ec6791f80bc754972da654aaad4bc772b02` |
 | 15 | `js/main.js` | 1873 | 77053 | `db3ae164e74964b02d59e917dc9f9c919d7f253a7fdccb032ab4cee76967a012` |
 | 16 | `css/components.css` | 886 | 16325 | `ff80cd48a90a977adb78ada9c18812f8d6478a81156cb086e0e8cf995a480d8a` |
 | 17 | `css/layout.css` | 784 | 14233 | `2358feff2537e37b32ec92fa76db7448d8f773b4ce682421f3d169d1f84d1f35` |
