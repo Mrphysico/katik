@@ -628,9 +628,40 @@ export function exportModuleReport(moduleCode) {
 
     setText('moduleExportTitle', `${moduleCode} — ${modDef.title} Report`);
 
-    const checklistRows = modMetrics.items
-        .map(
-            (it) => `
+    const groupLines = modMetrics.groupSummary?.length
+        ? `<br><strong>Group Completion:</strong> ${modMetrics.groupSummary
+              .map(
+                  (g) =>
+                      `${escapeHtml(g.group)}: ${Math.round(g.completenessPct)}% (${g.completedCount}/${g.totalRequired})`
+              )
+              .join(' | ')}`
+        : '';
+
+    const checklistRows = modMetrics.groupSummary?.length
+        ? modMetrics.groupSummary
+              .map(
+                  (grp) => `
+            <tr>
+                <td colspan="4" style="background:rgba(91,140,255,0.12);font-weight:700;color:#dce9ff">
+                    ${escapeHtml(grp.group)} — ${Math.round(grp.completenessPct)}% (${grp.completedCount}/${grp.totalRequired})
+                </td>
+            </tr>
+            ${grp.items
+                .map(
+                    (it) => `
+            <tr>
+                <td><strong>${escapeHtml(it.key)}</strong></td>
+                <td>${escapeHtml(it.label)}</td>
+                <td>${escapeHtml(it.bucket.toUpperCase())} (${escapeHtml(it.status)})</td>
+                <td>${escapeHtml(it.evidenceCode || '—')}</td>
+            </tr>`
+                )
+                .join('')}`
+              )
+              .join('')
+        : modMetrics.items
+              .map(
+                  (it) => `
         <tr>
             <td><strong>${escapeHtml(it.key)}</strong></td>
             <td>${escapeHtml(it.label)}</td>
@@ -638,8 +669,8 @@ export function exportModuleReport(moduleCode) {
             <td>${escapeHtml(it.evidenceCode || '—')}</td>
         </tr>
     `
-        )
-        .join('');
+              )
+              .join('');
 
     const evidenceRows = linkedEvidence.length
         ? linkedEvidence
@@ -664,7 +695,7 @@ export function exportModuleReport(moduleCode) {
             <strong>Approval Status:</strong> ${escapeHtml(modState?.approvalStatus || 'Draft')} |
             <strong>Last Modified:</strong> ${escapeHtml(new Date(modState?.lastModifiedAt || Date.now()).toLocaleString())}<br>
             <strong>Checklist Completeness:</strong> ${Math.round(modMetrics.completenessPct)}%
-            (Completed: ${modMetrics.completedCount}, Pending: ${modMetrics.pendingCount}, Rejected: ${modMetrics.rejectedCount}, Missing: ${modMetrics.missingCount})
+            (Completed: ${modMetrics.completedCount}, Pending: ${modMetrics.pendingCount}, Rejected: ${modMetrics.rejectedCount}, Missing: ${modMetrics.missingCount})${groupLines}
         </div>
         <h4 style="margin:12px 0 6px;color:#9fc0ff">Required Checklist</h4>
         <div class="table-wrap">
@@ -777,6 +808,20 @@ export function renderEvidenceRegistryTable() {
     });
 }
 
+const WORKFLOW_STEP_ARROW_SVG = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>`;
+
+function renderStepButtonHtml(code, item, stepClass, showArrow) {
+    return `
+        <button type="button" class="module-step-btn ${stepClass} status-${escapeHtml(item.bucket)}" data-jump-req="${code}-${escapeHtml(item.key)}" title="${escapeHtml(item.label)} — ${escapeHtml(item.status)}">
+            <span class="m0-step-head">
+                <span class="m0-step-id">${escapeHtml(item.key)}</span>
+                ${showArrow ? WORKFLOW_STEP_ARROW_SVG : '<span class="step-terminal-dot" aria-hidden="true"></span>'}
+            </span>
+            <span class="m0-step-title">${escapeHtml(item.label)}</span>
+        </button>
+    `;
+}
+
 function renderModuleWorkflowStepper(code, modMetrics) {
     const stepperMeta = {
         M0: {
@@ -788,25 +833,49 @@ function renderModuleWorkflowStepper(code, modMetrics) {
             colsClass: 'cols-4',
             ariaLabel: 'M1 18-step regulatory strategy workflow',
             heading: 'Module M1 Workflow — 18 Regulatory Strategy Steps (Click any step to jump to its checklist row)'
+        },
+        M2: {
+            grouped: true,
+            ariaLabel: 'M2 17-step grouped integrated summaries workflow',
+            heading: 'Module M2 Workflow — 17 Integrated Summary Steps Across 4 Groups (Click any step to jump to its checklist row)'
         }
     }[code];
     if (!stepperMeta) return '';
-    const arrowSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="5" y1="12" x2="19" y2="12"/><polyline points="12 5 19 12 12 19"/></svg>`;
+
     const stepClass = `${code.toLowerCase()}-step-btn`;
     const totalSteps = modMetrics.items.length;
-    const stepsHtml = modMetrics.items
-        .map(
-            (item, idx) => `
-        <button type="button" class="module-step-btn ${stepClass} status-${escapeHtml(item.bucket)}" data-jump-req="${code}-${escapeHtml(item.key)}" title="${escapeHtml(item.label)} — ${escapeHtml(item.status)}">
-            <span class="m0-step-head">
-                <span class="m0-step-id">${escapeHtml(item.key)}</span>
-                ${idx < totalSteps - 1 ? arrowSvg : '<span class="step-terminal-dot" aria-hidden="true"></span>'}
-            </span>
-            <span class="m0-step-title">${escapeHtml(item.label)}</span>
-        </button>
-    `
-        )
-        .join('');
+
+    let bodyHtml = '';
+    if (stepperMeta.grouped && modMetrics.groupSummary?.length) {
+        let runningIdx = 0;
+        const rowsHtml = modMetrics.groupSummary
+            .map((grp) => {
+                const buttons = grp.items
+                    .map((item) => {
+                        const showArrow = runningIdx < totalSteps - 1;
+                        runningIdx += 1;
+                        return renderStepButtonHtml(code, item, stepClass, showArrow);
+                    })
+                    .join('');
+                const pct = Math.round(grp.completenessPct);
+                return `
+                    <div class="grouped-stepper-row" data-stepper-group="${escapeHtml(grp.group)}">
+                        <div class="grouped-stepper-label">
+                            <strong>${escapeHtml(grp.group)}</strong>
+                            <span class="pill ${pct >= 100 ? 'good' : 'info'}">${pct}% (${grp.completedCount}/${grp.totalRequired})</span>
+                        </div>
+                        <div class="grouped-stepper-track" style="--group-cols:${grp.items.length}">${buttons}</div>
+                    </div>
+                `;
+            })
+            .join('');
+        bodyHtml = `<div class="grouped-stepper-rows">${rowsHtml}</div>`;
+    } else {
+        const stepsHtml = modMetrics.items
+            .map((item, idx) => renderStepButtonHtml(code, item, stepClass, idx < totalSteps - 1))
+            .join('');
+        bodyHtml = `<div class="m0-stepper-grid ${stepperMeta.colsClass}">${stepsHtml}</div>`;
+    }
 
     return `
         <div class="m0-stepper-wrap" role="region" aria-label="${escapeHtml(stepperMeta.ariaLabel)}">
@@ -819,8 +888,80 @@ function renderModuleWorkflowStepper(code, modMetrics) {
                     <span class="pill">Missing</span>
                 </div>
             </div>
-            <div class="m0-stepper-grid ${stepperMeta.colsClass}">${stepsHtml}</div>
+            ${bodyHtml}
         </div>
+    `;
+}
+
+function getChecklistItemContextNote(code, itemKey, computed) {
+    if (code === 'M2' && itemKey === '2.13') {
+        if (computed?.primaryScore !== null && computed?.primaryScore !== undefined) {
+            return `Linked to PMOA assessment: ${computed.primaryContributor} (${computed.primaryScore.toFixed(2)}/5.00 — ${computed.classification})`;
+        }
+        return 'Linked to PMOA assessment: complete C1–C4 assessment to display primary contributor score.';
+    }
+    if (code === 'M2' && itemKey === '2.14') {
+        const riskCount = state.risks?.length || 0;
+        const c5Part = computed?.highestRiskConstituent
+            ? `C5 Risk ${computed.highestRiskConstituent.name}: ${computed.highestRiskConstituent.riskScore.toFixed(2)}`
+            : 'C5 risk score pending';
+        return `Linked to PMOA assessment & Benefit–Risk / Risk Register (${riskCount} register item(s); ${c5Part}).`;
+    }
+    return '';
+}
+
+function renderChecklistRowHtml({ code, item, computed, canUpload, canDelete }) {
+    const activeEv = item.evidenceCode
+        ? state.evidenceItems.find((e) => e.evidenceCode === item.evidenceCode)
+        : null;
+    const badgeCls =
+        item.bucket === 'completed'
+            ? 'good'
+            : item.bucket === 'rejected'
+                ? 'warn'
+                : item.bucket === 'pending'
+                    ? 'info'
+                    : '';
+
+    const uploadLabel = canUpload
+        ? `<label class="btn small ghost" style="margin:0;cursor:pointer">
+                <span class="upload-btn-text">${activeEv ? 'Replace' : 'Upload PDF'}</span>
+                <input type="file" accept="application/pdf,.pdf" data-mod="${code}" data-req="${escapeHtml(item.key)}" data-replace-ev="${activeEv ? escapeHtml(activeEv.evidenceCode) : ''}" style="display:none">
+           </label>`
+        : !activeEv
+          ? '<span class="pill">Upload restricted</span>'
+          : '';
+
+    const linkedNote = getChecklistItemContextNote(code, item.key, computed);
+
+    return `
+        <tr data-req-row="${code}-${escapeHtml(item.key)}">
+            <td><strong>${escapeHtml(item.key)}</strong></td>
+            <td>
+                ${escapeHtml(item.label)}
+                ${item.description ? `<br><small style="color:var(--muted)">${escapeHtml(item.description)}</small>` : ''}
+                ${linkedNote ? `<br><small class="checklist-link-note">${escapeHtml(linkedNote)}</small>` : ''}
+                ${activeEv?.legacyMigrationNote ? `<br><small style="color:#ffd884">${escapeHtml(activeEv.legacyMigrationNote)}</small>` : ''}
+            </td>
+            <td><span class="pill ${badgeCls}">${escapeHtml(item.bucket.toUpperCase())} (${escapeHtml(item.status)})</span></td>
+            <td>${activeEv ? `<strong>${escapeHtml(activeEv.evidenceCode)}</strong> (v${escapeHtml(activeEv.version)})` : '—'}</td>
+            <td>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+                    ${uploadLabel}
+                    ${
+                        activeEv
+                            ? `<button type="button" class="btn small" data-preview-ev="${escapeHtml(activeEv.evidenceCode)}">Preview</button>
+                               <button type="button" class="btn small" data-edit-ev="${escapeHtml(activeEv.evidenceCode)}">Metadata</button>`
+                            : ''
+                    }
+                    ${
+                        activeEv && canDelete
+                            ? `<button type="button" class="btn small btn-delete-ev" data-delete-ev="${escapeHtml(activeEv.evidenceCode)}">${trashIconSvg()}<span>Delete</span></button>`
+                            : ''
+                    }
+                </div>
+            </td>
+        </tr>
     `;
 }
 
@@ -845,59 +986,33 @@ export function renderModules() {
         const card = document.createElement('article');
         card.className = 'module-card-full';
 
-        const checklistRows = modMetrics.items
-            .map((item) => {
-                const activeEv = item.evidenceCode
-                    ? state.evidenceItems.find((e) => e.evidenceCode === item.evidenceCode)
-                    : null;
-                const badgeCls =
-                    item.bucket === 'completed'
-                        ? 'good'
-                        : item.bucket === 'rejected'
-                            ? 'warn'
-                            : item.bucket === 'pending'
-                                ? 'info'
-                                : '';
-
-                const uploadLabel = canUpload
-                    ? `<label class="btn small ghost" style="margin:0;cursor:pointer">
-                            <span class="upload-btn-text">${activeEv ? 'Replace' : 'Upload PDF'}</span>
-                            <input type="file" accept="application/pdf,.pdf" data-mod="${code}" data-req="${escapeHtml(item.key)}" data-replace-ev="${activeEv ? escapeHtml(activeEv.evidenceCode) : ''}" style="display:none">
-                       </label>`
-                    : !activeEv
-                      ? '<span class="pill">Upload restricted</span>'
-                      : '';
-
-                return `
-                    <tr data-req-row="${code}-${escapeHtml(item.key)}">
-                        <td><strong>${escapeHtml(item.key)}</strong></td>
-                        <td>
-                            ${escapeHtml(item.label)}
-                            ${item.description ? `<br><small style="color:var(--muted)">${escapeHtml(item.description)}</small>` : ''}
-                            ${activeEv?.legacyMigrationNote ? `<br><small style="color:#ffd884">${escapeHtml(activeEv.legacyMigrationNote)}</small>` : ''}
-                        </td>
-                        <td><span class="pill ${badgeCls}">${escapeHtml(item.bucket.toUpperCase())} (${escapeHtml(item.status)})</span></td>
-                        <td>${activeEv ? `<strong>${escapeHtml(activeEv.evidenceCode)}</strong> (v${escapeHtml(activeEv.version)})` : '—'}</td>
-                        <td>
-                            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
-                                ${uploadLabel}
-                                ${
-                                    activeEv
-                                        ? `<button type="button" class="btn small" data-preview-ev="${escapeHtml(activeEv.evidenceCode)}">Preview</button>
-                                           <button type="button" class="btn small" data-edit-ev="${escapeHtml(activeEv.evidenceCode)}">Metadata</button>`
-                                        : ''
-                                }
-                                ${
-                                    activeEv && canDelete
-                                        ? `<button type="button" class="btn small btn-delete-ev" data-delete-ev="${escapeHtml(activeEv.evidenceCode)}">${trashIconSvg()}<span>Delete</span></button>`
-                                        : ''
-                                }
-                            </div>
-                        </td>
-                    </tr>
-                `;
-            })
-            .join('');
+        const checklistRows = modMetrics.groupSummary?.length
+            ? modMetrics.groupSummary
+                  .map((grp) => {
+                      const pct = Math.round(grp.completenessPct);
+                      const groupHeader = `
+                        <tr class="checklist-group-row" data-group-heading="${escapeHtml(grp.group)}">
+                            <td colspan="5">
+                                <div class="checklist-group-head">
+                                    <strong>${escapeHtml(grp.group)}</strong>
+                                    <span class="pill ${pct >= 100 ? 'good' : 'info'}">
+                                        Group Complete: ${pct}% (${grp.completedCount}/${grp.totalRequired})
+                                    </span>
+                                </div>
+                            </td>
+                        </tr>
+                      `;
+                      const rows = grp.items
+                          .map((item) =>
+                              renderChecklistRowHtml({ code, item, computed, canUpload, canDelete })
+                          )
+                          .join('');
+                      return groupHeader + rows;
+                  })
+                  .join('')
+            : modMetrics.items
+                  .map((item) => renderChecklistRowHtml({ code, item, computed, canUpload, canDelete }))
+                  .join('');
 
         const supplementalItems = state.evidenceItems.filter(
             (e) => e.moduleCode === code && !e.checklistItemKey && e.status !== 'Superseded'
@@ -962,6 +1077,19 @@ export function renderModules() {
             .map((i) => i.key)
             .join(', ');
 
+        const groupCountersHtml = modMetrics.groupSummary?.length
+            ? `
+                <div class="module-group-counters">
+                    ${modMetrics.groupSummary
+                        .map((grp) => {
+                            const pct = Math.round(grp.completenessPct);
+                            return `<span class="pill ${pct >= 100 ? 'good' : 'info'}" data-group-pill="${escapeHtml(grp.group)}">${escapeHtml(grp.group)}: ${pct}% (${grp.completedCount}/${grp.totalRequired})</span>`;
+                        })
+                        .join('')}
+                </div>
+            `
+            : '';
+
         card.innerHTML = `
             <div class="module-header-bar">
                 <div>
@@ -993,6 +1121,7 @@ export function renderModules() {
                 <span class="pill warn">Rejected: ${modMetrics.rejectedCount}</span>
                 <span class="pill">Missing: ${modMetrics.missingCount}${missingItemsText ? ` (${escapeHtml(missingItemsText)})` : ''}</span>
             </div>
+            ${groupCountersHtml}
 
             <div class="table-wrap">
                 <table class="checklist-table">

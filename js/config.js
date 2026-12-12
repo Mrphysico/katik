@@ -667,9 +667,200 @@ export const LEGACY_M1_CHECKLIST_MAP = Object.freeze({
     'M1-3': '1.12'
 });
 
+/**
+ * Module M2 required 17-item grouped checklist (single source of truth).
+ * IDs 2.1 through 2.17 organized into 4 groups (6 / 4 / 5 / 2 items).
+ */
+export const M2_CHECKLIST = Object.freeze([
+    // Group 1: Foundational & Component (6 items)
+    {
+        id: '2.1',
+        key: '2.1',
+        title: 'Executive Product Summary',
+        label: 'Executive Product Summary',
+        description: 'High-level regulatory and scientific executive summary across all constituent components.',
+        group: 'Foundational & Component',
+        module: 'M2',
+        required: true
+    },
+    {
+        id: '2.2',
+        key: '2.2',
+        title: 'Overall Product Description',
+        label: 'Overall Product Description',
+        description: 'Comprehensive integrated physical, chemical, biological, and device architecture description.',
+        group: 'Foundational & Component',
+        module: 'M2',
+        required: true
+    },
+    {
+        id: '2.3',
+        key: '2.3',
+        title: 'Constituent-Component Summary',
+        label: 'Constituent-Component Summary',
+        description: 'Cross-constituent summary detailing roles, interfaces, and combined intended therapeutic function.',
+        group: 'Foundational & Component',
+        module: 'M2',
+        required: true
+    },
+    {
+        id: '2.4',
+        key: '2.4',
+        title: 'Drug Component Quality Summary',
+        label: 'Drug Component Quality Summary',
+        description: 'Quality Overall Summary (QOS) for drug constituent specification, impurities, and control strategy.',
+        group: 'Foundational & Component',
+        module: 'M2',
+        required: true
+    },
+    {
+        id: '2.5',
+        key: '2.5',
+        title: 'Biologic Component Quality Summary',
+        label: 'Biologic Component Quality Summary',
+        description: 'Quality summary for biological constituent characterization, potency, immunogenicity, and sterility.',
+        group: 'Foundational & Component',
+        module: 'M2',
+        required: true
+    },
+    {
+        id: '2.6',
+        key: '2.6',
+        title: 'Device Component Quality Summary',
+        label: 'Device Component Quality Summary',
+        description: 'Device design controls, materials, verification/validation, and performance quality summary.',
+        group: 'Foundational & Component',
+        module: 'M2',
+        required: true
+    },
+
+    // Group 2: Integration & Quality (4 items)
+    {
+        id: '2.7',
+        key: '2.7',
+        title: 'Integrated Quality Summary',
+        label: 'Integrated Quality Summary',
+        description: 'Combined finished combination-product quality profile bridging constituent-level specifications.',
+        group: 'Integration & Quality',
+        module: 'M2',
+        required: true
+    },
+    {
+        id: '2.8',
+        key: '2.8',
+        title: 'Integrated Manufacturing Summary',
+        label: 'Integrated Manufacturing Summary',
+        description: 'Co-packaging, co-formulation, assembly, sterilization, and 21 CFR Part 4 CGMP process summary.',
+        group: 'Integration & Quality',
+        module: 'M2',
+        required: true
+    },
+    {
+        id: '2.9',
+        key: '2.9',
+        title: 'Integrated Interaction Summary',
+        label: 'Integrated Interaction Summary',
+        description: 'Physicochemical, leachables/extractables, compatibility, and delivery-interface interaction summary.',
+        group: 'Integration & Quality',
+        module: 'M2',
+        required: true
+    },
+    {
+        id: '2.10',
+        key: '2.10',
+        title: 'Interaction Critical Quality Attribute Summary',
+        label: 'Interaction Critical Quality Attribute Summary',
+        description: 'Identification and control of interaction CQAs (iCQAs) emerging from constituent interfaces.',
+        group: 'Integration & Quality',
+        module: 'M2',
+        required: true
+    },
+
+    // Group 3: Assessment & Confidence (5 items)
+    {
+        id: '2.11',
+        key: '2.11',
+        title: 'Integrated Nonclinical Summary',
+        label: 'Integrated Nonclinical Summary',
+        description: 'Bridging pharmacology, pharmacokinetics, biocompatibility, and toxicology overall summary.',
+        group: 'Assessment & Confidence',
+        module: 'M2',
+        required: true
+    },
+    {
+        id: '2.12',
+        key: '2.12',
+        title: 'Integrated Clinical Summary',
+        label: 'Integrated Clinical Summary',
+        description: 'Integrated clinical efficacy, device usability/human factors, and combined safety summary.',
+        group: 'Assessment & Confidence',
+        module: 'M2',
+        required: true
+    },
+    {
+        id: '2.13',
+        key: '2.13',
+        title: 'Integrated PMOA Summary',
+        label: 'Integrated PMOA Summary',
+        description: 'Integrated synthesis of AW-PMOA scoring, constituent differentiation, and supporting evidence.',
+        group: 'Assessment & Confidence',
+        module: 'M2',
+        required: true
+    },
+    {
+        id: '2.14',
+        key: '2.14',
+        title: 'Integrated Benefit–Risk Summary',
+        label: 'Integrated Benefit–Risk Summary',
+        description: 'Structured benefit–risk justification linking clinical value against residual constituent risks.',
+        group: 'Assessment & Confidence',
+        module: 'M2',
+        required: true
+    },
+    {
+        id: '2.15',
+        key: '2.15',
+        title: 'Integrated Risk Summary',
+        label: 'Integrated Risk Summary',
+        description: 'Residual risk evaluation, ISO 14971 / ICH Q9 controls, and cross-constituent uncertainty analysis.',
+        group: 'Assessment & Confidence',
+        module: 'M2',
+        required: true
+    },
+
+    // Group 4: Readiness & Output (2 items)
+    {
+        id: '2.16',
+        key: '2.16',
+        title: 'Evidence Confidence Summary',
+        label: 'Evidence Confidence Summary',
+        description: 'Overall dossier evidence completeness, source reliability, and confidence index synthesis.',
+        group: 'Readiness & Output',
+        module: 'M2',
+        required: true
+    },
+    {
+        id: '2.17',
+        key: '2.17',
+        title: 'Overall Regulatory Readiness Summary',
+        label: 'Overall Regulatory Readiness Summary',
+        description: 'Consolidated readiness gate review summarizing gaps, commitments, and submission preparedness.',
+        group: 'Readiness & Output',
+        module: 'M2',
+        required: true
+    }
+]);
+
+export const LEGACY_M2_CHECKLIST_MAP = Object.freeze({
+    'M2-1': '2.14',
+    'M2-2': '2.15',
+    'M2-3': ''
+});
+
 export const LEGACY_CHECKLIST_MAPS = Object.freeze({
     M0: LEGACY_M0_CHECKLIST_MAP,
-    M1: LEGACY_M1_CHECKLIST_MAP
+    M1: LEGACY_M1_CHECKLIST_MAP,
+    M2: LEGACY_M2_CHECKLIST_MAP
 });
 
 export const MODULE_INFO = Object.freeze({
@@ -687,13 +878,9 @@ export const MODULE_INFO = Object.freeze({
     },
     M2: {
         code: 'M2',
-        title: 'Benefit–Risk Summary',
-        summary: 'Benefits, risks, uncertainty, evidence and justification.',
-        checklist: [
-            { key: 'M2-1', label: 'Integrated Benefit–Risk Justification', required: true },
-            { key: 'M2-2', label: 'Residual Risk & Uncertainty Summary', required: true },
-            { key: 'M2-3', label: 'Combined Product Safety & Risk Control Overview', required: true }
-        ]
+        title: 'Integrated Product & Benefit–Risk Summaries',
+        summary: 'Integrated product, quality, assessment and benefit–risk summaries with regulatory readiness.',
+        checklist: M2_CHECKLIST
     },
     M3: {
         code: 'M3',

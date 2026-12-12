@@ -467,10 +467,41 @@ export function computeModuleChecklistStatus(moduleCode, evidenceItems = [], opt
             key: req.key,
             label: req.label,
             description: req.description || '',
+            group: req.group || '',
             required: req.required,
             bucket,
             evidenceCode: activeEvidence?.evidenceCode || null,
             status: activeEvidence?.status || 'Not uploaded'
+        };
+    });
+
+    const groupOrder = [];
+    const groupBuckets = new Map();
+    itemStates.forEach((it) => {
+        if (!it.group) return;
+        if (!groupBuckets.has(it.group)) {
+            groupBuckets.set(it.group, []);
+            groupOrder.push(it.group);
+        }
+        groupBuckets.get(it.group).push(it);
+    });
+    const groupSummary = groupOrder.map((groupName) => {
+        const grpItems = groupBuckets.get(groupName);
+        const gTotal = grpItems.length;
+        const gCompleted = grpItems.filter((i) => i.bucket === 'completed').length;
+        const gPending = grpItems.filter((i) => i.bucket === 'pending').length;
+        const gRejected = grpItems.filter((i) => i.bucket === 'rejected').length;
+        const gMissing = grpItems.filter((i) => i.bucket === 'missing').length;
+        return {
+            group: groupName,
+            totalRequired: gTotal,
+            completedCount: gCompleted,
+            pendingCount: gPending,
+            rejectedCount: gRejected,
+            missingCount: gMissing,
+            completenessPct: gTotal ? (gCompleted / gTotal) * 100 : 0,
+            submissionPct: gTotal ? ((gCompleted + gPending) / gTotal) * 100 : 0,
+            items: grpItems
         };
     });
 
@@ -500,6 +531,7 @@ export function computeModuleChecklistStatus(moduleCode, evidenceItems = [], opt
         completenessPct,
         submissionPct,
         derivedState,
+        groupSummary,
         items: itemStates
     };
 }
@@ -1005,6 +1037,7 @@ function buildExplanations(ctx) {
             { label: 'Completed (Accepted)', value: `${ctx.docMetrics.moduleSummary.totalCompleted} / ${ctx.docMetrics.moduleSummary.totalRequired}` },
             { label: 'M0 Regulatory Intelligence', value: `${ctx.docMetrics.moduleSummary.byModule.M0?.completedCount || 0} / ${ctx.docMetrics.moduleSummary.byModule.M0?.totalRequired || 15}` },
             { label: 'M1 Administrative & Regulatory Strategy', value: `${ctx.docMetrics.moduleSummary.byModule.M1?.completedCount || 0} / ${ctx.docMetrics.moduleSummary.byModule.M1?.totalRequired || 18}` },
+            { label: 'M2 Integrated Product & Benefit–Risk Summaries', value: `${ctx.docMetrics.moduleSummary.byModule.M2?.completedCount || 0} / ${ctx.docMetrics.moduleSummary.byModule.M2?.totalRequired || 17}` },
             { label: 'Pending Review / Revision', value: `${ctx.docMetrics.moduleSummary.totalPending}` },
             { label: 'Rejected', value: `${ctx.docMetrics.moduleSummary.totalRejected}` },
             { label: 'Missing (Not Uploaded)', value: `${ctx.docMetrics.moduleSummary.totalMissing}` }
@@ -1023,6 +1056,9 @@ function buildExplanations(ctx) {
                           : []),
                       ...(ctx.docMetrics.moduleSummary.byModule.M1?.missingKeys?.length
                           ? [`M1 missing IDs: ${ctx.docMetrics.moduleSummary.byModule.M1.missingKeys.join(', ')}`]
+                          : []),
+                      ...(ctx.docMetrics.moduleSummary.byModule.M2?.missingKeys?.length
+                          ? [`M2 missing IDs: ${ctx.docMetrics.moduleSummary.byModule.M2.missingKeys.join(', ')}`]
                           : [])
                   ]
                 : [],
@@ -1160,7 +1196,7 @@ export function analyzeEvidenceHarmonization(inputState, computedResults) {
     });
 
     // 4. Consistency & Source Reliability (0–100)
-    const totalReq = computedResults?.moduleSummary?.totalRequired || 49;
+    const totalReq = computedResults?.moduleSummary?.totalRequired || 63;
     const missingRatio = clamp((computedResults?.moduleSummary?.totalMissing || 0) / totalReq, 0, 1);
     const hasAnyInput = activeEvidence.length > 0 || (computedResults?.primaryScore ?? null) !== null;
 

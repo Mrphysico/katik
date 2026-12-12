@@ -52,9 +52,9 @@ export function nextEvidenceVersion(currentVersion) {
 }
 
 /**
- * Migrates legacy M0 (M0-1..M0-3) and M1 (M1-1..M1-3) checklist keys to their
- * updated IDs (0.1..0.15 and 1.1..1.18) or falls back to Supplemental ('') with a
- * clear notice so existing evidence records never break.
+ * Migrates legacy M0 (M0-1..M0-3), M1 (M1-1..M1-3), and M2 (M2-1..M2-3) checklist
+ * keys to their updated IDs (or Supplemental '' when configured/unmapped) so
+ * existing evidence records are preserved without breaking.
  */
 export function migrateLegacyEvidenceItems(evidenceItems = []) {
     return (evidenceItems || []).map((item) => {
@@ -67,13 +67,21 @@ export function migrateLegacyEvidenceItems(evidenceItems = []) {
         const rawKey = String(item.checklistItemKey).trim();
         if (validKeys.has(rawKey)) return item;
 
-        const mappedKey = legacyMap[rawKey];
-        if (mappedKey) {
+        if (Object.prototype.hasOwnProperty.call(legacyMap, rawKey)) {
+            const mappedKey = legacyMap[rawKey];
+            if (mappedKey) {
+                return {
+                    ...item,
+                    checklistItemKey: mappedKey,
+                    legacyMigratedFrom: item.legacyMigratedFrom || rawKey,
+                    legacyMigrationNote: `Mapped legacy checklist ID ${rawKey} → ${mappedKey}`
+                };
+            }
             return {
                 ...item,
-                checklistItemKey: mappedKey,
+                checklistItemKey: '',
                 legacyMigratedFrom: item.legacyMigratedFrom || rawKey,
-                legacyMigrationNote: `Mapped legacy checklist ID ${rawKey} → ${mappedKey}`
+                legacyMigrationNote: `Moved legacy checklist ID ${rawKey} to Supplemental ${item.moduleCode}`
             };
         }
         return {
