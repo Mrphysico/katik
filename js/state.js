@@ -3,7 +3,7 @@
  * Copyright (c) 2026 Atharva Joshi. All Rights Reserved.
  */
 
-import { DEFAULT_WEIGHTS, METHODOLOGY_VERSION } from './config.js';
+import { DEFAULT_WEIGHTS, METHODOLOGY_VERSION, MODULE_INFO } from './config.js';
 
 export function createEmptyCriterionEvidence() {
     return {
@@ -42,9 +42,25 @@ export function createConstituent(index = 0) {
     };
 }
 
+export function createInitialModulesState() {
+    const nowIso = new Date().toISOString();
+    const map = {};
+    Object.keys(MODULE_INFO).forEach((code) => {
+        map[code] = {
+            code,
+            scientificJustification: '',
+            reviewerComments: '',
+            approvalStatus: 'Draft',
+            lastModifiedAt: nowIso
+        };
+    });
+    return map;
+}
+
 export function createInitialState() {
     const nowIso = new Date().toISOString();
     return {
+        projectId: null,
         email: '',
         userRole: 'Regulatory Affairs Researcher',
         publicView: 'home',
@@ -78,15 +94,15 @@ export function createInitialState() {
             auditTrail: []
         },
 
-        modules: {
-            M0: null,
-            M1: null,
-            M2: null,
-            M3: null,
-            M4: null,
-            M5: null,
-            M6: null
-        },
+        modules: createInitialModulesState(),
+
+        /**
+         * Evidence Registry items (each item connects to module, checklistItemKey,
+         * PMOA criterion, quality attribute, risk, and assessment conclusion).
+         */
+        evidenceItems: [],
+        evidenceCounter: 0,
+        evidenceSearchQuery: '',
 
         reviewStatus: 'Draft',
         assessmentHistory: [],
@@ -180,4 +196,3 @@ export function validateProductAndConstituents(product, constituents) {
         fieldErrors
     };
 }
-

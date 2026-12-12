@@ -285,14 +285,119 @@ export const ARCHITECTURE_STAGES = Object.freeze([
     { step: 9, id: 'stage-report', title: 'Integrated Reporting', tag: 'Output', summary: 'Compile a reproducible, print-ready regulatory assessment report directly from the single computed result object.' }
 ]);
 
+export const EVIDENCE_TYPES = Object.freeze([
+    'Study report',
+    'Specification',
+    'Protocol',
+    'SOP / Manufacturing record',
+    'Risk management file',
+    'Clinical evaluation report',
+    'Regulatory correspondence',
+    'Other'
+]);
+
+export const EVIDENCE_CLASSIFICATIONS = Object.freeze([
+    'Clinical evidence',
+    'Nonclinical evidence',
+    'CMC evidence',
+    'Device performance evidence',
+    'Biological characterisation',
+    'Manufacturing evidence',
+    'Stability evidence',
+    'Risk assessment',
+    'Regulatory correspondence'
+]);
+
+export const EVIDENCE_STATUSES = Object.freeze([
+    'Not uploaded',
+    'Uploaded',
+    'Under review',
+    'Accepted',
+    'Rejected',
+    'Requires revision',
+    'Superseded'
+]);
+
+export const MODULE_APPROVAL_STATUSES = Object.freeze([
+    'Draft',
+    'Pending Review',
+    'Approved',
+    'Requires Revision',
+    'Rejected'
+]);
+
 export const MODULE_INFO = Object.freeze({
-    M0: { title: 'Product Identification & PMOA Assessment', summary: 'Product details, constituent identity, intended use, and PMOA rationale.' },
-    M1: { title: 'Administrative & Regulatory Strategy', summary: 'Regulatory pathway, application type, jurisdiction, and administrative records.' },
-    M2: { title: 'Benefit–Risk Summary', summary: 'Benefits, risks, uncertainty, evidence, and justification.' },
-    M3: { title: 'Integrated Quality / Manufacturing / Interaction', summary: 'Constituent specifications, CPPs, CQAs, iCQAs, and interaction evidence.' },
-    M4: { title: 'Nonclinical Evidence', summary: 'Pharmacology, toxicology, biocompatibility, and performance.' },
-    M5: { title: 'Clinical Evidence', summary: 'Clinical protocols, outcomes, safety, and performance.' },
-    M6: { title: 'Lifecycle Regulatory Intelligence', summary: 'Change management, post-market information, and regulatory updates.' }
+    M0: {
+        code: 'M0',
+        title: 'Product Identification & PMOA',
+        summary: 'Product details, constituent identity, intended use, PMOA rationale.',
+        checklist: [
+            { key: 'M0-1', label: 'Product Identity & Intended Use Summary', required: true },
+            { key: 'M0-2', label: 'Constituent Characterization & Role Rationale', required: true },
+            { key: 'M0-3', label: 'AW-PMOA Classification & Scoring Justification', required: true }
+        ]
+    },
+    M1: {
+        code: 'M1',
+        title: 'Administrative & Regulatory Strategy',
+        summary: 'Regulatory pathway, application type, jurisdiction and administrative records.',
+        checklist: [
+            { key: 'M1-1', label: 'Jurisdictional Regulatory Pathway Assessment', required: true },
+            { key: 'M1-2', label: 'Pre-Submission / RFD Administrative Correspondence', required: true },
+            { key: 'M1-3', label: 'Application Type & Submission Plan Record', required: true }
+        ]
+    },
+    M2: {
+        code: 'M2',
+        title: 'Benefit–Risk Summary',
+        summary: 'Benefits, risks, uncertainty, evidence and justification.',
+        checklist: [
+            { key: 'M2-1', label: 'Integrated Benefit–Risk Justification', required: true },
+            { key: 'M2-2', label: 'Residual Risk & Uncertainty Summary', required: true },
+            { key: 'M2-3', label: 'Combined Product Safety & Risk Control Overview', required: true }
+        ]
+    },
+    M3: {
+        code: 'M3',
+        title: 'Integrated Quality, Manufacturing & Interaction',
+        summary: 'Constituent specifications, CPPs, CQAs, iCQAs and interaction evidence.',
+        checklist: [
+            { key: 'M3-1', label: 'Constituent Specifications, CQAs & iCQAs', required: true },
+            { key: 'M3-2', label: 'Constituent Interaction & Compatibility Study', required: true },
+            { key: 'M3-3', label: 'Manufacturing Process, CPPs & Control Strategy', required: true },
+            { key: 'M3-4', label: 'Stability & Shelf-Life Summary', required: true }
+        ]
+    },
+    M4: {
+        code: 'M4',
+        title: 'Nonclinical Evidence',
+        summary: 'Pharmacology, toxicology, biocompatibility and performance.',
+        checklist: [
+            { key: 'M4-1', label: 'Pharmacology & Mechanism Verification Report', required: true },
+            { key: 'M4-2', label: 'Toxicology & Local Tolerance Evaluation', required: true },
+            { key: 'M4-3', label: 'Biocompatibility & Bench Device Performance', required: true }
+        ]
+    },
+    M5: {
+        code: 'M5',
+        title: 'Clinical Evidence',
+        summary: 'Clinical protocols, outcomes, safety and performance.',
+        checklist: [
+            { key: 'M5-1', label: 'Clinical Protocol & Endpoint Specification', required: true },
+            { key: 'M5-2', label: 'Clinical Efficacy & Performance Outcomes', required: true },
+            { key: 'M5-3', label: 'Clinical Safety & Human Factors Report', required: true }
+        ]
+    },
+    M6: {
+        code: 'M6',
+        title: 'Lifecycle Regulatory Intelligence',
+        summary: 'Change management, post-market information and regulatory updates.',
+        checklist: [
+            { key: 'M6-1', label: 'Post-Market Surveillance & Vigilance Plan', required: true },
+            { key: 'M6-2', label: 'Lifecycle Change Management & Bridging Protocol', required: true },
+            { key: 'M6-3', label: 'Regulatory Intelligence & Guidance Update Log', required: true }
+        ]
+    }
 });
 
 export const PATHWAY_BASELINES = Object.freeze([
@@ -315,17 +420,24 @@ export const PATHWAY_BASELINES = Object.freeze([
 export const RELEASES = Object.freeze([
     {
         version: '1.0.0',
-        stageLabel: 'Stage 2 — Product Configuration & AW-PMOA Calculation Engine',
+        stageLabel: 'Stage 3 — PA-ITD M0–M6 Modules & Evidence Management Engine',
         date: '12 December 2026',
         status: 'Current',
         highlights: [
-            'Expanded Product Identity form to all 12 fields (internal ID, description, category, intended use, route, dosage form, site of action, development stage, multi-select target jurisdictions, product version, automatic creation date) with explicit JS validation messages.',
-            'Upgraded Constituents configuration to support 2 or more constituents dynamically (add/remove) with Drug, Biological product, and Medical device types and all 10 constituent fields.',
-            'Separated PMOA score P = (0.30·C1 + 0.25·C2 + 0.15·C3 + 0.10·C4) / 0.80 from Risk score R = 0.20·C5 in pure-function module js/calculations.js (METHODOLOGY_VERSION = "1.0").',
-            'Implemented automatic weight normalization, zero-weight guards, and exclusion of unassessed (score 0) items so missing evidence is flagged separately rather than treated as zero contribution.',
-            'Added 0–5 score definitions, criterion anchors, and per-score evidence fields (justification, supporting document, reference number, page number, evidence date, reviewer, confidence).',
-            'Added role-gated Weight Settings panel with reason, modification timestamp, user, approval status, and full weight audit trail.',
-            'Added 10 Dashboard indicators, View Calculation breakdown modals, RCI/PCI methodology documentation views, Calculation Transparency table, and Assessment History snapshots.'
+            'Renamed and expanded M0–M6 modules per PA-ITD specification with per-module overviews, module-specific required-document checklists, scientific justification, reviewer comments, approval status, last-modified timestamp, and per-module report export.',
+            'Replaced file-presence percentage math with checklist-driven completion calculation displaying Completed (Accepted), Pending (Uploaded / Under review / Requires revision), Rejected, and Missing counts separately.',
+            'Implemented full Evidence Management Engine collecting all 12 metadata parameters (Evidence ID, title, document type, module, version, date, source, author, reviewer, status, client-side Web Crypto SHA-256 file hash, reference).',
+            'Added 9 evidence classifications, 7 evidence lifecycle statuses, and 5-way traceability (module, PMOA criterion, quality attribute, risk, assessment conclusion).',
+            'Added in-app PDF preview, metadata editing modal, evidence search/filter, and Supabase Storage + Postgres sync helpers (with transparent local preview fallback when unconfigured).'
+        ]
+    },
+    {
+        version: '1.0.0-stage2',
+        stageLabel: 'Stage 2 — Product Configuration & AW-PMOA Calculation Engine',
+        date: '12 December 2026',
+        status: 'Completed',
+        highlights: [
+            '12-field Product Identity form, dynamic 2+ Constituents (Drug, Biological product, Medical device), separated PMOA (C1–C4) and Risk (C5) formulas, normalized weights, score anchors, 7 evidence fields per criterion, 10 Dashboard indicators, View Calculation modals, and RCI/PCI methodology views.'
         ]
     },
     {
@@ -354,20 +466,23 @@ export const SOFTWARE_CREDITS = Object.freeze({
         { path: 'index.html', purpose: 'Application shell, public navigation, accessible workspace landmarks, and print mount.' },
         { path: 'css/tokens.css, layout.css, components.css, report.css', purpose: 'Original theme tokens, responsive layouts, UI components, and A4 print stylesheet.' },
         { path: 'public/logo.svg, public/favicon.svg', purpose: 'Original hand-authored PADE geometric SVG vector logo and favicon.' },
-        { path: 'js/config.js', purpose: 'PADE ownership constants, methodology metadata, anchors, RCI/PCI variable specs, and release history.' },
-        { path: 'js/state.js', purpose: 'Centralized state schema for products, dynamic constituents, weights, assessments, and computed results.' },
-        { path: 'js/calculations.js', purpose: 'Pure, deterministic AW-PMOA, Risk, RCI, PCI, PMOA-CI, and calculation explanation engine (METHODOLOGY_VERSION = "1.0").' },
-        { path: 'js/ui.js & js/main.js', purpose: 'Accessible page rendering, SPA routing, View Calculation modal, methodology views, and global copyright footer.' },
-        { path: 'js/evidence.js, modules.js, twin.js, report.js, auth.js, storage.js', purpose: 'Modular domain controllers for M0–M6 uploads, twin workflow, reports, and role/session controls.' }
+        { path: 'js/config.js', purpose: 'PADE ownership constants, methodology metadata, checklists, evidence taxonomies, and release history.' },
+        { path: 'js/state.js', purpose: 'Centralized state schema for products, dynamic constituents, weights, modules, evidence, and computed results.' },
+        { path: 'js/calculations.js', purpose: 'Pure, deterministic AW-PMOA, Risk, checklist completion, RCI, PCI, PMOA-CI, and explanation engine (METHODOLOGY_VERSION = "1.0").' },
+        { path: 'js/evidence.js & js/modules.js', purpose: 'Client-side SHA-256 file hashing, 12-field evidence metadata, 5-way traceability, and M0–M6 checklist module controller.' },
+        { path: 'js/storage.js', purpose: 'Supabase Postgres & Storage integration layer with local preview fallback.' },
+        { path: 'js/ui.js & js/main.js', purpose: 'Accessible page rendering, SPA routing, View Calculation modal, PDF preview, and global copyright footer.' },
+        { path: 'js/twin.js, report.js, auth.js', purpose: 'Modular domain controllers for Twin workflow, reports, and role/session controls.' }
     ],
     externalLibraries: [
+        { name: '@supabase/supabase-js', version: '^2.120.0', license: 'MIT License', role: 'Official Supabase JavaScript client for Auth, Postgres, and Storage.', url: 'https://supabase.com' },
         { name: 'Vite', version: '^6.0.5', license: 'MIT License', role: 'Development server and static production bundler (devDependency).', url: 'https://vite.dev' },
         { name: 'Vitest', version: '^2.1.8', license: 'MIT License', role: 'Automated unit test runner (devDependency).', url: 'https://vitest.dev' },
         { name: 'jsdom', version: '^25.0.1', license: 'MIT License', role: 'DOM test environment for Vitest (devDependency).', url: 'https://github.com/jsdom/jsdom' }
     ],
     thirdPartyApis: [
-        { name: 'Browser Web APIs (DOM, History API, Print Media)', provider: 'W3C / WHATWG Browser Standards', usage: 'Client-side routing, accessible form interaction, and A4 print report output.' },
-        { name: 'Supabase (Auth, Postgres, Storage)', provider: 'Supabase Inc. (planned for Stage 4)', usage: 'Planned backend authentication, Row-Level Security persistence, and PDF object storage (not yet connected).' }
+        { name: 'Browser Web APIs (Web Crypto SHA-256, DOM, History API, Print Media)', provider: 'W3C / WHATWG Browser Standards', usage: 'Client-side SHA-256 file integrity hashing, PDF blob previews, SPA routing, and print output.' },
+        { name: 'Supabase (Auth, Postgres, Storage)', provider: 'Supabase Inc.', usage: 'Postgres metadata persistence, private PDF object storage, and Row-Level Security.' }
     ],
     aiDisclosure:
         'Portions of software refactoring, modularization scaffolding, and test boilerplate were assisted by AI engineering tools under the explicit specification, review, architectural control, and modification of Atharva Joshi. No ownership is claimed over third-party open-source packages or standard browser APIs.'

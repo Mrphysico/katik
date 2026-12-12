@@ -23,8 +23,15 @@ import {
     validateProductAndConstituents
 } from './state.js';
 import { computeAllResults, getScoreLabel, normalizeWeights } from './calculations.js';
-import { canApproveWeights, canEditWeights, canReviewAssessments, initAuthHandlers } from './auth.js';
-import { renderModules } from './modules.js';
+import { initAuthHandlers, canApproveWeights, canEditWeights, canReviewAssessments } from './auth.js';
+import {
+    closeEvidenceEditorModal,
+    closeModuleExportModal,
+    closePdfPreviewModal,
+    renderEvidenceRegistryTable,
+    renderModules,
+    saveEvidenceEditor
+} from './modules.js';
 import { animateAndRunTwin } from './twin.js';
 import { buildReport } from './report.js';
 import {
@@ -793,7 +800,7 @@ function renderAssessmentDashboard() {
         {
             label: 'Module completion',
             value: `${Math.round(computed.moduleCoverage)}%`,
-            hint: `${computed.uploadedModules} / 7 PA-ITD modules`,
+            hint: `Done: ${computed.moduleSummary.totalCompleted} | Pending: ${computed.moduleSummary.totalPending} | Rej: ${computed.moduleSummary.totalRejected} | Miss: ${computed.moduleSummary.totalMissing}`,
             calcKey: 'moduleCompletion'
         },
         {
@@ -1219,11 +1226,25 @@ function bootstrap() {
     $('loginBtn')?.addEventListener('click', openLoginModal);
 
     $('closeCalcModal')?.addEventListener('click', closeCalculationModal);
+    $('closePdfPreview')?.addEventListener('click', closePdfPreviewModal);
+    $('closeEvEditor')?.addEventListener('click', closeEvidenceEditorModal);
+    $('cancelEvEditorBtn')?.addEventListener('click', closeEvidenceEditorModal);
+    $('saveEvEditorBtn')?.addEventListener('click', saveEvidenceEditor);
+    $('closeModuleExport')?.addEventListener('click', closeModuleExportModal);
+
+    $('evidenceSearchInput')?.addEventListener('input', (e) => {
+        state.evidenceSearchQuery = e.target.value;
+        renderEvidenceRegistryTable();
+    });
+
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
             hide('loginModal');
             hide('verificationSuccessModal');
             closeCalculationModal();
+            closePdfPreviewModal();
+            closeEvidenceEditorModal();
+            closeModuleExportModal();
         }
     });
 
@@ -1234,6 +1255,7 @@ function bootstrap() {
         state.userRole = e.target.value;
         setText('sessionUserEmail', `${state.email || 'Guest'} (${state.userRole})`);
         renderWeightSettingsPanel();
+        if (state.activePage === 'modules') renderModules();
         if (state.activePage === 'dashboard') renderAssessmentDashboard();
     });
 

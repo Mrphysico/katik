@@ -185,6 +185,135 @@
     </div>
 
     <!-- =========================================================
+         PDF PREVIEW MODAL (STAGE 3)
+    ========================================================= -->
+    <div id="pdfPreviewModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pdfPreviewTitle">
+        <div class="modal large">
+            <button id="closePdfPreview" class="close-btn" type="button" aria-label="Close PDF preview">×</button>
+            <h2 id="pdfPreviewTitle">Evidence PDF Preview</h2>
+            <p id="pdfPreviewMeta" class="modal-subtitle"></p>
+            <iframe id="pdfPreviewFrame" class="pdf-frame" title="Evidence PDF document preview"></iframe>
+            <div id="pdfPreviewFallback" class="alert warn hidden"></div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         EVIDENCE METADATA & TRACEABILITY EDITOR MODAL (STAGE 3)
+    ========================================================= -->
+    <div id="evidenceEditorModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="evEditorTitle">
+        <div class="modal large">
+            <button id="closeEvEditor" class="close-btn" type="button" aria-label="Close evidence metadata editor">×</button>
+            <h2 id="evEditorTitle">Edit Evidence Metadata &amp; Traceability</h2>
+            <p class="modal-subtitle">
+                Complete all 12 metadata fields, evidence classification, lifecycle status, and 5-way PA-ITD traceability links.
+            </p>
+            <div id="editEvError" class="alert danger hidden" role="alert"></div>
+
+            <div class="grid grid-3">
+                <div class="field">
+                    <label for="editEvId">Evidence ID</label>
+                    <input id="editEvId" type="text" readonly>
+                </div>
+                <div class="field">
+                    <label for="editEvTitle">Document Title *</label>
+                    <input id="editEvTitle" type="text">
+                </div>
+                <div class="field">
+                    <label for="editEvDocType">Document Type *</label>
+                    <select id="editEvDocType"></select>
+                </div>
+                <div class="field">
+                    <label for="editEvModule">Module (M0–M6) *</label>
+                    <select id="editEvModule"></select>
+                </div>
+                <div class="field">
+                    <label for="editEvClassification">Evidence Classification *</label>
+                    <select id="editEvClassification"></select>
+                </div>
+                <div class="field">
+                    <label for="editEvStatus">Lifecycle Status *</label>
+                    <select id="editEvStatus"></select>
+                </div>
+                <div class="field">
+                    <label for="editEvVersion">Version *</label>
+                    <input id="editEvVersion" type="text">
+                </div>
+                <div class="field">
+                    <label for="editEvDate">Document Date</label>
+                    <input id="editEvDate" type="date">
+                </div>
+                <div class="field">
+                    <label for="editEvSource">Source</label>
+                    <input id="editEvSource" type="text">
+                </div>
+                <div class="field">
+                    <label for="editEvAuthor">Author</label>
+                    <input id="editEvAuthor" type="text">
+                </div>
+                <div class="field">
+                    <label for="editEvReviewer">Reviewer</label>
+                    <input id="editEvReviewer" type="text">
+                </div>
+                <div class="field">
+                    <label for="editEvReference">Citation / Source Reference</label>
+                    <input id="editEvReference" type="text">
+                </div>
+            </div>
+
+            <div class="grid grid-2">
+                <div class="field">
+                    <label for="editEvHash">File Integrity SHA-256 Hash (Client-Side)</label>
+                    <input id="editEvHash" type="text" readonly class="hash-code">
+                </div>
+                <div class="field">
+                    <label for="editEvFileInput">Replace / Attach PDF File (Recomputes SHA-256)</label>
+                    <input id="editEvFileInput" type="file" accept="application/pdf,.pdf">
+                </div>
+            </div>
+
+            <h4 style="margin:10px 0 8px;color:#9fc0ff">5-Way Evidence Traceability</h4>
+            <div class="grid grid-2">
+                <div class="field">
+                    <label for="editEvCriterion">Linked PMOA Criterion</label>
+                    <select id="editEvCriterion"></select>
+                </div>
+                <div class="field">
+                    <label for="editEvQualityAttr">Linked Quality Attribute (CQA / iCQA / CPP)</label>
+                    <input id="editEvQualityAttr" type="text" placeholder="e.g. Delivered dose uniformity">
+                </div>
+                <div class="field">
+                    <label for="editEvRisk">Linked Risk Reference</label>
+                    <input id="editEvRisk" type="text" placeholder="e.g. R001">
+                </div>
+                <div class="field">
+                    <label for="editEvConclusion">Linked Assessment Conclusion</label>
+                    <input id="editEvConclusion" type="text" placeholder="e.g. Supports primary drug MOA">
+                </div>
+            </div>
+
+            <div class="section-actions">
+                <button id="cancelEvEditorBtn" class="btn" type="button">Cancel</button>
+                <button id="saveEvEditorBtn" class="btn primary" type="button">Save Evidence Metadata</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
+         MODULE EXPORT REPORT MODAL (STAGE 3)
+    ========================================================= -->
+    <div id="moduleExportModal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="moduleExportTitle">
+        <div class="modal large">
+            <button id="closeModuleExport" class="close-btn" type="button" aria-label="Close module report">×</button>
+            <h2 id="moduleExportTitle">Module Report</h2>
+            <p class="modal-subtitle">Structured module export derived from checklist metrics and evidence registry.</p>
+            <div id="moduleExportBody"></div>
+            <div class="section-actions">
+                <button id="downloadModuleJsonBtn" class="btn primary" type="button">Download Module JSON</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================
          WORKSPACE APPLICATION SHELL
     ========================================================= -->
     <div id="app">
@@ -470,24 +599,51 @@
                     <!-- 04 MODULES -->
                     <section id="page-modules" class="page" aria-labelledby="modulesHeading">
                         <div class="card">
-                            <h3 id="modulesHeading">PA-ITD M0–M6 Documentation Upload</h3>
-                            <p class="card-sub">Select PDF evidence for each PA-ITD documentation module (full evidence checklists &amp; metadata arrive in Stage 3).</p>
+                            <h3 id="modulesHeading">PA-ITD M0–M6 Documentation &amp; Evidence Engine</h3>
+                            <p class="card-sub">
+                                Upload PDF evidence against module-specific required checklists. Completion percentages are calculated strictly from Accepted checklist requirements.
+                            </p>
+                            <div id="storageModeBanner" class="alert" style="font-size:12.5px"></div>
+                            <div id="evidenceNotifications" class="alert warn"></div>
                             <div id="modulesAlert" class="alert danger hidden" role="alert"></div>
-                            <div id="moduleUploads"></div>
-                            <div class="alert warn">
-                                PDF evidence metrics shown here are conceptual PADE / PA-ITD indices and are not validated regulatory scores.
+
+                            <div class="grid grid-4" style="margin-bottom:14px">
+                                <div class="metric"><div class="label">Checklist Complete (Accepted)</div><div id="moduleCoverage" class="value">0%</div><div class="progress"><span id="moduleCoverageBar"></span></div></div>
+                                <div class="metric"><div class="label">Evidence Completeness</div><div id="evidenceCoverage" class="value">0%</div><div class="progress"><span id="evidenceCoverageBar"></span></div></div>
+                                <div class="metric"><div class="label">Submitted / In-Progress</div><div id="docReadiness" class="value">0%</div><div class="progress"><span id="docReadinessBar"></span></div></div>
+                                <div class="metric"><div class="label">Criterion Justifications</div><div id="pmoaEvidence" class="value">0%</div><div class="progress"><span id="pmoaEvidenceBar"></span></div></div>
                             </div>
+                            <div id="moduleSummaryCounts" class="card-sub" style="margin-bottom:0"></div>
                         </div>
 
                         <div class="card">
-                            <h3>Documentation Metrics</h3>
-                            <div class="grid grid-4">
-                                <div class="metric"><div class="label">Module Coverage</div><div id="moduleCoverage" class="value">0%</div><div class="progress"><span id="moduleCoverageBar"></span></div></div>
-                                <div class="metric"><div class="label">Evidence Coverage</div><div id="evidenceCoverage" class="value">0%</div><div class="progress"><span id="evidenceCoverageBar"></span></div></div>
-                                <div class="metric"><div class="label">Criterion Doc Coverage</div><div id="docReadiness" class="value">0%</div><div class="progress"><span id="docReadinessBar"></span></div></div>
-                                <div class="metric"><div class="label">Justification Coverage</div><div id="pmoaEvidence" class="value">0%</div><div class="progress"><span id="pmoaEvidenceBar"></span></div></div>
+                            <h3>Evidence Registry &amp; 5-Way Traceability</h3>
+                            <p class="card-sub">
+                                Search across Evidence IDs, document titles, classifications, statuses, SHA-256 hashes, and traceability links.
+                            </p>
+                            <div class="search-bar">
+                                <label class="sr-only" for="evidenceSearchInput">Search evidence registry</label>
+                                <input id="evidenceSearchInput" type="search" placeholder="Search by Evidence ID, title, module, classification, status, hash, or traceability...">
+                            </div>
+                            <div class="table-wrap">
+                                <table>
+                                    <thead>
+                                        <tr>
+                                            <th>Evidence ID</th>
+                                            <th>Title &amp; Version</th>
+                                            <th>Classification</th>
+                                            <th>Status</th>
+                                            <th>SHA-256 Hash</th>
+                                            <th>5-Way Traceability</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody id="evidenceRegistryBody"></tbody>
+                                </table>
                             </div>
                         </div>
+
+                        <div id="moduleUploads"></div>
 
                         <div class="section-actions">
                             <button id="modulesProceed" class="btn primary" type="button">Calculate Assessment →</button>

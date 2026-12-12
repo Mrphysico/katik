@@ -10,6 +10,7 @@ import {
     CRITERIA,
     DEFAULT_WEIGHTS,
     METHODOLOGY_VERSION,
+    MODULE_INFO,
     PATHWAY_BASELINES,
     SCORE_DEFINITIONS
 } from './config.js';
@@ -405,10 +406,134 @@ export function computeConstituentCompleteness(constituents) {
     };
 }
 
-export function computeDocumentationMetrics(modules, constituentResults) {
-    const keys = Object.keys(modules || {});
-    const uploadedModules = keys.filter((k) => modules[k] !== null && modules[k] !== undefined).length;
-    const moduleCoverage = keys.length ? (uploadedModules / keys.length) * 100 : 0;
+/**
+ * Pure checklist-driven completion math for one PA-ITD module (M0–M6).
+ * Completion % is computed STRICTLY from required checklist items where linked
+ * active evidence status === "Accepted". Completed, Pending, Rejected, and Missing
+ * counts are tracked separately.
+ */
+export function computeModuleChecklistStatus(moduleCode, evidenceItems = []) {
+    const def = MODULE_INFO[moduleCode];
+    const checklist = def?.checklist || [];
+    const activeItems = (evidenceItems || []).filter(
+        (e) => e.moduleCode === moduleCode && e.status !== 'Superseded'
+    );
+
+    let completedCount = 0;
+    let pendingCount = 0;
+    let rejectedCount = 0;
+    let missingCount = 0;
+
+    const itemStates = checklist.map((req) => {
+        const matches = activeItems.filter(
+            (e) => e.checklistItemKey === req.key && e.status !== 'Not uploaded'
+        );
+
+        let bucket = 'missing';
+        let activeEvidence = null;
+
+        if (matches.length > 0) {
+            const accepted = matches.find((e) => e.status === 'Accepted');
+            const pending = matches.find((e) =>
+                ['Uploaded', 'Under review', 'Requires revision'].includes(e.status)
+            );
+            const rejected = matches.find((e) => e.status === 'Rejected');
+
+            if (accepted) {
+                bucket = 'completed';
+                activeEvidence = accepted;
+                completedCount += 1;
+            } else if (pending) {
+                bucket = 'pending';
+                activeEvidence = pending;
+                pendingCount += 1;
+            } else if (rejected) {
+                bucket = 'rejected';
+                activeEvidence = rejected;
+                rejectedCount += 1;
+            } else {
+                missingCount += 1;
+            }
+        } else {
+            missingCount += 1;
+        }
+
+        return {
+            key: req.key,
+            label: req.label,
+            required: req.required,
+            bucket,
+            evidenceCode: activeEvidence?.evidenceCode || null,
+            status: activeEvidence?.status || 'Not uploaded'
+        };
+    });
+
+    const totalRequired = checklist.length;
+    const completenessPct = totalRequired ? (completedCount / totalRequired) * 100 : 0;
+    const submissionPct = totalRequired ? ((completedCount + pendingCount) / totalRequired) * 100 : 0;
+    const supplementalCount = activeItems.filter((e) => !e.checklistItemKey).length;
+
+    let derivedState = 'Not Started';
+    if (totalRequired > 0 && completedCount === totalRequired) {
+        derivedState = 'Complete';
+    } else if (completedCount > 0 || pendingCount > 0 || rejectedCount > 0) {
+        derivedState = 'In Progress';
+    }
+
+    return {
+        moduleCode,
+        title: def?.title || moduleCode,
+        totalRequired,
+        completedCount,
+        pendingCount,
+        rejectedCount,
+        missingCount,
+        supplementalCount,
+        completenessPct,
+        submissionPct,
+        derivedState,
+        items: itemStates
+    };
+}
+
+export function computeAllModuleMetrics(evidenceItems = []) {
+    const byModule = {};
+    let totalRequired = 0;
+    let totalCompleted = 0;
+    let totalPending = 0;
+    let totalRejected = 0;
+    let totalMissing = 0;
+
+    Object.keys(MODULE_INFO).forEach((code) => {
+        const mod = computeModuleChecklistStatus(code, evidenceItems);
+        byModule[code] = mod;
+        totalRequired += mod.totalRequired;
+        totalCompleted += mod.completedCount;
+        totalPending += mod.pendingCount;
+        totalRejected += mod.rejectedCount;
+        totalMissing += mod.missingCount;
+    });
+
+    const overallCompletenessPct = totalRequired ? (totalCompleted / totalRequired) * 100 : 0;
+    const overallSubmissionPct = totalRequired
+        ? ((totalCompleted + totalPending) / totalRequired) * 100
+        : 0;
+
+    return {
+        byModule,
+        totalRequired,
+        totalCompleted,
+        totalPending,
+        totalRejected,
+        totalMissing,
+        overallCompletenessPct,
+        overallSubmissionPct
+    };
+}
+
+export function computeDocumentationMetrics(evidenceItems = [], constituentResults = []) {
+    const moduleSummary = computeAllModuleMetrics(evidenceItems);
+    const moduleCoverage = moduleSummary.overallCompletenessPct;
 
     const totalSlots = (constituentResults?.length || 0) * 5;
     const totalAssessed = constituentResults.reduce((s, r) => s + r.assessedTotalCount, 0);
@@ -424,8 +549,9 @@ export function computeDocumentationMetrics(modules, constituentResults) {
     const sourceQuality = totalCitationSlots ? (totalCitationFields / totalCitationSlots) * 100 : 0;
 
     return {
-        uploadedModules,
-        totalModules: keys.length,
+        moduleSummary,
+        uploadedModules: moduleSummary.totalCompleted,
+        totalModules: 7,
         moduleCoverage,
         criterionScoreCoverage,
         criterionDocCoverage,
@@ -478,7 +604,7 @@ export function computeAllResults(inputState) {
 
     const productCompleteness = computeProductCompleteness(inputState?.product);
     const constituentCompleteness = computeConstituentCompleteness(constituents);
-    const docMetrics = computeDocumentationMetrics(inputState?.modules, constituentResults);
+    const docMetrics = computeDocumentationMetrics(inputState?.evidenceItems || [], constituentResults);
 
     // Scoring Consistency (C): 0 when no criteria assessed; otherwise parity + evidence backing
     const totalAssessedAll = constituentResults.reduce((s, r) => s + r.assessedTotalCount, 0);
@@ -516,9 +642,9 @@ export function computeAllResults(inputState) {
     const hasJurisdictions =
         Array.isArray(inputState?.product?.targetJurisdictions) &&
         inputState.product.targetJurisdictions.length > 0;
-    const m1Ready = inputState?.modules?.M1 ? 50 : 0;
-    const m6Ready = inputState?.modules?.M6 ? 50 : 0;
-    const G = 0.5 * (hasJurisdictions ? 100 : 0) + 0.5 * (m1Ready + m6Ready);
+    const m1Complete = (docMetrics.moduleSummary?.byModule?.M1?.completenessPct || 0) >= 100 ? 50 : (docMetrics.moduleSummary?.byModule?.M1?.completenessPct || 0) * 0.5;
+    const m6Complete = (docMetrics.moduleSummary?.byModule?.M6?.completenessPct || 0) >= 100 ? 50 : (docMetrics.moduleSummary?.byModule?.M6?.completenessPct || 0) * 0.5;
+    const G = 0.5 * (hasJurisdictions ? 100 : 0) + 0.5 * (m1Complete + m6Complete);
     const pci = 0.20 * P + 0.20 * K + 0.20 * A + 0.20 * D + 0.20 * G;
 
     const totalMissingCriteriaCount = constituentResults.reduce(
@@ -764,20 +890,34 @@ function buildExplanations(ctx) {
     map.evidenceCompleteness = {
         key: 'evidenceCompleteness',
         title: 'Evidence Completeness',
-        formula: 'E = 0.5 · (Module PDF Coverage %) + 0.5 · (Assessed Criteria with Supporting Document %)',
+        formula: 'E = 0.5 · (Checklist-Based Module Completion %) + 0.5 · (Assessed Criteria with Supporting Document %)',
         inputs: [
-            { label: 'M0–M6 Module Coverage', value: `${ctx.docMetrics.moduleCoverage.toFixed(1)}% (${ctx.docMetrics.uploadedModules}/7)` },
+            {
+                label: 'Checklist Accepted Items',
+                value: `${ctx.docMetrics.moduleSummary.totalCompleted} / ${ctx.docMetrics.moduleSummary.totalRequired} (${ctx.docMetrics.moduleCoverage.toFixed(1)}%)`
+            },
+            {
+                label: 'Pending / Rejected / Missing Checklist Items',
+                value: `Pending: ${ctx.docMetrics.moduleSummary.totalPending}, Rejected: ${ctx.docMetrics.moduleSummary.totalRejected}, Missing: ${ctx.docMetrics.moduleSummary.totalMissing}`
+            },
             { label: 'Criteria with Supporting Doc', value: `${ctx.docMetrics.criterionDocCoverage.toFixed(1)}%` }
         ],
-        weighting: '50% Module PDF Coverage + 50% Criterion Document Coverage',
+        weighting: '50% Checklist Completion + 50% Criterion Document Coverage',
         steps: [
             `E = 0.5 × ${ctx.docMetrics.moduleCoverage.toFixed(1)} + 0.5 × ${ctx.docMetrics.criterionDocCoverage.toFixed(1)} = ${ctx.docMetrics.evidenceCompleteness.toFixed(1)}%`
         ],
         output: `${Math.round(ctx.docMetrics.evidenceCompleteness)}%`,
-        missingData:
-            ctx.totalMissingCriteriaCount > 0
+        missingData: [
+            ...(ctx.docMetrics.moduleSummary.totalMissing > 0
+                ? [`${ctx.docMetrics.moduleSummary.totalMissing} required checklist document(s) not uploaded`]
+                : []),
+            ...(ctx.docMetrics.moduleSummary.totalRejected > 0
+                ? [`${ctx.docMetrics.moduleSummary.totalRejected} required checklist document(s) rejected`]
+                : []),
+            ...(ctx.totalMissingCriteriaCount > 0
                 ? [`${ctx.totalMissingCriteriaCount} criterion score(s) remain unassessed (0)`]
-                : [],
+                : [])
+        ],
         methodologyVersion: METHODOLOGY_VERSION,
         disclaimer: APP_META.methodologyDisclaimer
     };
@@ -851,15 +991,23 @@ function buildExplanations(ctx) {
 
     map.moduleCompletion = {
         key: 'moduleCompletion',
-        title: 'PA-ITD M0–M6 Module Completion',
-        formula: 'Module Coverage (%) = (Populated M0–M6 Modules / 7) × 100',
+        title: 'PA-ITD M0–M6 Checklist Completion',
+        formula: 'Checklist Completion (%) = (Accepted Required Checklist Items / Total Required Checklist Items) × 100',
         inputs: [
-            { label: 'Modules Populated', value: `${ctx.docMetrics.uploadedModules} / 7` }
+            { label: 'Completed (Accepted)', value: `${ctx.docMetrics.moduleSummary.totalCompleted} / ${ctx.docMetrics.moduleSummary.totalRequired}` },
+            { label: 'Pending Review / Revision', value: `${ctx.docMetrics.moduleSummary.totalPending}` },
+            { label: 'Rejected', value: `${ctx.docMetrics.moduleSummary.totalRejected}` },
+            { label: 'Missing (Not Uploaded)', value: `${ctx.docMetrics.moduleSummary.totalMissing}` }
         ],
-        weighting: 'Equal weight across 7 PA-ITD modules (M0–M6)',
-        steps: [`(${ctx.docMetrics.uploadedModules} / 7) × 100 = ${ctx.docMetrics.moduleCoverage.toFixed(1)}%`],
+        weighting: 'Derived strictly from required PA-ITD M0–M6 checklist items (no arbitrary percentages)',
+        steps: [
+            `(${ctx.docMetrics.moduleSummary.totalCompleted} / ${ctx.docMetrics.moduleSummary.totalRequired}) × 100 = ${ctx.docMetrics.moduleCoverage.toFixed(1)}%`
+        ],
         output: `${Math.round(ctx.docMetrics.moduleCoverage)}%`,
-        missingData: [],
+        missingData:
+            ctx.docMetrics.moduleSummary.totalMissing > 0
+                ? [`${ctx.docMetrics.moduleSummary.totalMissing} required document(s) missing across M0–M6`]
+                : [],
         methodologyVersion: METHODOLOGY_VERSION,
         disclaimer: APP_META.methodologyDisclaimer
     };

@@ -161,9 +161,14 @@ describe('Stage 2 — Pure AW-PMOA, Risk, Normalization & Index Formulas', () =>
             c.supportingEvidence = 'CSR-001';
             c.regulatoryReference = '21 CFR 3.2(e)';
         });
-        state.modules.M0 = { name: 'm0.pdf', size: 2048 };
-        state.modules.M1 = { name: 'm1.pdf', size: 2048 };
-        state.modules.M6 = { name: 'm6.pdf', size: 2048 };
+        state.evidenceItems = [
+            { moduleCode: 'M1', checklistItemKey: 'M1-1', status: 'Accepted', evidenceCode: 'EVD-M1-001' },
+            { moduleCode: 'M1', checklistItemKey: 'M1-2', status: 'Accepted', evidenceCode: 'EVD-M1-002' },
+            { moduleCode: 'M1', checklistItemKey: 'M1-3', status: 'Accepted', evidenceCode: 'EVD-M1-003' },
+            { moduleCode: 'M6', checklistItemKey: 'M6-1', status: 'Accepted', evidenceCode: 'EVD-M6-001' },
+            { moduleCode: 'M6', checklistItemKey: 'M6-2', status: 'Accepted', evidenceCode: 'EVD-M6-002' },
+            { moduleCode: 'M6', checklistItemKey: 'M6-3', status: 'Accepted', evidenceCode: 'EVD-M6-003' }
+        ];
 
         const prodComp = computeProductCompleteness(state.product);
         const constComp = computeConstituentCompleteness(state.constituents);
@@ -171,8 +176,8 @@ describe('Stage 2 — Pure AW-PMOA, Risk, Normalization & Index Formulas', () =>
         expect(constComp.score).toBe(100);
 
         const res = computeAllResults(state);
-        // M = 3/7 * 100 = 42.8571..., criterionDocCoverage = 100 -> E = (42.8571 + 100)/2 = 71.4285...
-        const expectedM = (3 / 7) * 100;
+        // 6 Accepted out of 22 total required checklist items across M0–M6
+        const expectedM = (6 / 22) * 100;
         const expectedE = (expectedM + 100) / 2;
         const expectedJ = 100;
         const expectedC = 100;
@@ -180,7 +185,7 @@ describe('Stage 2 — Pure AW-PMOA, Risk, Normalization & Index Formulas', () =>
         const expectedRCI = 0.25 * expectedE + 0.20 * expectedJ + 0.20 * expectedC + 0.15 * expectedS + 0.20 * expectedM;
         expect(res.rci).toBeCloseTo(expectedRCI, 5);
 
-        // P=100, K=100, A=100, D=3/7*100, G=100 (jurisdiction + M1 + M6 all present)
+        // P=100, K=100, A=100, D=6/22*100, G=100 (jurisdiction + M1 100% + M6 100%)
         const expectedPCI = 0.20 * 100 + 0.20 * 100 + 0.20 * 100 + 0.20 * expectedM + 0.20 * 100;
         expect(res.pci).toBeCloseTo(expectedPCI, 5);
 

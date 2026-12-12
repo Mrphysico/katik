@@ -59,13 +59,23 @@ export function buildReport() {
 
     const moduleRows = Object.keys(MODULE_INFO)
         .map((code) => {
-            const file = state.modules[code];
+            const modMetric = results.moduleSummary.byModule[code];
+            const modState = state.modules[code];
+            const linkedFiles = state.evidenceItems
+                .filter((e) => e.moduleCode === code && e.status !== 'Superseded')
+                .map((e) => `${e.evidenceCode} (${e.status})`)
+                .join(', ');
+
             return `
                 <tr>
                     <td>${escapeHtml(code)}</td>
                     <td>${escapeHtml(MODULE_INFO[code].title)}</td>
-                    <td>${file ? 'Uploaded' : 'Not uploaded'}</td>
-                    <td>${file ? escapeHtml(file.name) : '—'}</td>
+                    <td>
+                        ${Math.round(modMetric.completenessPct)}% (${modMetric.completedCount}/${modMetric.totalRequired} Accepted)<br>
+                        Pending: ${modMetric.pendingCount} | Rejected: ${modMetric.rejectedCount} | Missing: ${modMetric.missingCount}<br>
+                        Approval: ${escapeHtml(modState?.approvalStatus || 'Draft')}
+                    </td>
+                    <td>${escapeHtml(linkedFiles || '—')}</td>
                 </tr>
             `;
         })
@@ -189,15 +199,15 @@ export function buildReport() {
             <div class="report-body">
                 ${renderReportPageHeader('PA-ITD M0–M6 Documentation & Indices', APP_META.subtitle, date, 3, totalPages)}
                 <table>
-                    <tr><th>Module</th><th>Description</th><th>Status</th><th>File</th></tr>
+                    <tr><th>Module</th><th>Description</th><th>Checklist Breakdown</th><th>Linked Evidence IDs</th></tr>
                     ${moduleRows}
                 </table>
-                <h2>Completeness &amp; Readiness Metrics</h2>
+                <h2>Completeness &amp; Checklist Readiness Metrics</h2>
                 <div class="report-kpis">
                     <div class="report-kpi"><small>Product Completeness</small><strong>${Math.round(results.productCompleteness.score)}%</strong></div>
                     <div class="report-kpi"><small>Constituent Completeness</small><strong>${Math.round(results.constituentCompleteness.score)}%</strong></div>
                     <div class="report-kpi"><small>Evidence Completeness</small><strong>${Math.round(results.evidenceCompleteness)}%</strong></div>
-                    <div class="report-kpi"><small>Module Coverage</small><strong>${Math.round(results.moduleCoverage)}%</strong></div>
+                    <div class="report-kpi"><small>Checklist Completion</small><strong>${Math.round(results.moduleCoverage)}% (${results.moduleSummary.totalCompleted}/${results.moduleSummary.totalRequired})</strong></div>
                 </div>
                 <h2>Regulatory Complexity Index (RCI)</h2>
                 <div class="report-formula">RCI = 0.25E + 0.20J + 0.20C + 0.15S + 0.20M = ${results.rci.toFixed(2)}</div>
