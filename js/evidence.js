@@ -13,6 +13,7 @@ import {
     LEGACY_CHECKLIST_MAPS,
     MODULE_INFO
 } from './config.js';
+import { resolveSubModuleFromKey } from './calculations.js';
 
 export const MAX_EVIDENCE_PDF_BYTES = 10 * 1024 * 1024; // 10 MB maximum PDF upload
 
@@ -53,26 +54,34 @@ export function nextEvidenceVersion(currentVersion) {
 
 /**
  * Migrates legacy M0 (M0-1..M0-3), M1 (M1-1..M1-3), M2 (M2-1..M2-3),
- * M4 (M4-1..M4-3), M5 (M5-1..M5-3), and M6 (M6-1..M6-3) checklist keys to
- * updated IDs (or Supplemental '' when configured/unmapped) safely.
+ * M3 (M3-1..M3-4), M4 (M4-1..M4-3), M5 (M5-1..M5-3), and M6 (M6-1..M6-3)
+ * checklist keys to updated IDs (and subModule for M3, or Supplemental '') safely.
  */
 export function migrateLegacyEvidenceItems(evidenceItems = []) {
     return (evidenceItems || []).map((item) => {
-        if (!item || !item.moduleCode || !item.checklistItemKey) return item;
+        if (!item || !item.moduleCode) return item;
+        if (!item.checklistItemKey) {
+            return item.subModule ? { ...item, subModule: '' } : item;
+        }
         const legacyMap = LEGACY_CHECKLIST_MAPS[item.moduleCode];
         const checklist = MODULE_INFO[item.moduleCode]?.checklist;
         if (!legacyMap || !checklist) return item;
 
         const validKeys = new Set(checklist.map((entry) => entry.key));
         const rawKey = String(item.checklistItemKey).trim();
-        if (validKeys.has(rawKey)) return item;
+        if (validKeys.has(rawKey)) {
+            const subMod = resolveSubModuleFromKey(rawKey, item.moduleCode);
+            return subMod && item.subModule !== subMod ? { ...item, subModule: subMod } : item;
+        }
 
         if (Object.prototype.hasOwnProperty.call(legacyMap, rawKey)) {
             const mappedKey = legacyMap[rawKey];
             if (mappedKey) {
+                const subMod = resolveSubModuleFromKey(mappedKey, item.moduleCode);
                 return {
                     ...item,
                     checklistItemKey: mappedKey,
+                    ...(subMod ? { subModule: subMod } : {}),
                     legacyMigratedFrom: item.legacyMigratedFrom || rawKey,
                     legacyMigrationNote: `Mapped legacy checklist ID ${rawKey} → ${mappedKey}`
                 };
@@ -80,6 +89,7 @@ export function migrateLegacyEvidenceItems(evidenceItems = []) {
             return {
                 ...item,
                 checklistItemKey: '',
+                subModule: '',
                 legacyMigratedFrom: item.legacyMigratedFrom || rawKey,
                 legacyMigrationNote: `Moved legacy checklist ID ${rawKey} to Supplemental ${item.moduleCode}`
             };
@@ -87,6 +97,7 @@ export function migrateLegacyEvidenceItems(evidenceItems = []) {
         return {
             ...item,
             checklistItemKey: '',
+            subModule: '',
             legacyMigratedFrom: item.legacyMigratedFrom || rawKey,
             legacyMigrationNote: `Moved unmapped legacy checklist ID ${rawKey} to Supplemental ${item.moduleCode}`
         };
@@ -207,6 +218,7 @@ export function getAllowedEvidenceStatusesForRole(role) {
 export function createEvidenceRecord({
     file = null,
     moduleCode,
+    subModule = '',
     checklistItemKey = '',
     evidenceCode,
     documentTitle = '',
@@ -227,9 +239,12 @@ export function createEvidenceRecord({
     const resolvedStatus = status || (hasFile ? 'Uploaded' : 'Not uploaded');
     const resolvedDate = documentDate || new Date().toISOString().slice(0, 10);
 
+    const resolvedSubModule = subModule || resolveSubModuleFromKey(checklistItemKey, moduleCode);
+
     return {
         evidenceCode,
         moduleCode,
+        subModule: resolvedSubModule,
         checklistItemKey,
         documentTitle: documentTitle || (file ? file.name.replace(/\.pdf$/i, '') : 'Untitled Evidence'),
         documentType,
@@ -249,6 +264,7 @@ export function createEvidenceRecord({
         localFile: file || null,
         traceability: {
             module: moduleCode,
+            subModule: resolvedSubModule,
             criterion: traceability.criterion || '',
             qualityAttribute: traceability.qualityAttribute || '',
             risk: traceability.risk || '',

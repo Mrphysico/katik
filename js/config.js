@@ -1603,10 +1603,251 @@ export const LEGACY_M6_CHECKLIST_MAP = Object.freeze({
     'M6-3': '6.21'
 });
 
+/**
+ * Module M3 Sub-Module Definitions (3A–3H, 142 items total).
+ */
+export const M3_SUBMODULES = Object.freeze([
+    Object.freeze({
+        code: '3A',
+        title: 'Drug Component',
+        shortTitle: 'Drug Component',
+        summary: 'Drug substance and drug product chemistry, controls, performance, CQAs, CPPs, stability, and risk assessment.',
+        constituentTypeMatch: 'Drug'
+    }),
+    Object.freeze({
+        code: '3B',
+        title: 'Biologic Component',
+        shortTitle: 'Biologic Component',
+        summary: 'Biological source, cell banking, characterization, purity/potency, adventitious agents, CQAs, CPPs, and stability.',
+        constituentTypeMatch: 'Biological product'
+    }),
+    Object.freeze({
+        code: '3C',
+        title: 'Medical Device Component',
+        shortTitle: 'Medical Device Component',
+        summary: 'Device design controls, verification/validation, performance, biocompatibility, sterilization, packaging, CQAs, CPPs, and risk.',
+        constituentTypeMatch: 'Medical device'
+    }),
+    Object.freeze({
+        code: '3D',
+        title: 'Constituent-Component Interaction',
+        shortTitle: 'Interaction',
+        summary: 'Physical, chemical, biological, and functional constituent interaction, compatibility, iCQAs, iCPPs, and clinical linkage.'
+    }),
+    Object.freeze({
+        code: '3E',
+        title: 'Integrated Manufacturing & Process Control',
+        shortTitle: 'Manufacturing',
+        summary: 'Integrated manufacturing flow, environmental/equipment controls, process validation, 21 CFR Part 4 CGMP, and release.'
+    }),
+    Object.freeze({
+        code: '3F',
+        title: 'Integrated CQA–CPP Framework',
+        shortTitle: 'CQA–CPP Framework',
+        summary: 'Cross-constituent CQAs, CPPs, iCQAs, design space, control strategy, CQA–PMOA mapping, and quality decision matrix.'
+    }),
+    Object.freeze({
+        code: '3G',
+        title: 'Integrated Stability',
+        shortTitle: 'Stability',
+        summary: 'Component, interaction, physical/chemical/biological stability, degradation kinetics, in-use, and shelf-life.'
+    }),
+    Object.freeze({
+        code: '3H',
+        title: 'Integrated Risk Management',
+        shortTitle: 'Risk Management',
+        summary: 'Cross-constituent hazard identification, FMEA, risk control, residual risk, benefit–risk, and Risk Register traceability.'
+    })
+]);
+
+function buildM3SubModuleItems(subModule, items) {
+    return items.map(([id, title, description]) =>
+        Object.freeze({
+            id,
+            key: id,
+            title,
+            label: title,
+            description,
+            subModule,
+            module: 'M3',
+            required: true
+        })
+    );
+}
+
+export const M3_CHECKLIST = Object.freeze([
+    ...buildM3SubModuleItems('3A', [
+        ['3A.1', 'Drug Substance Description', 'Chemical structure, nomenclature, physicochemical properties, and general API identity.'],
+        ['3A.2', 'Drug Substance Characterization', 'Elucidation of structure, polymorphism, impurities, and solid-state properties.'],
+        ['3A.3', 'Drug Substance Manufacturing', 'Synthetic route, process flow, raw materials, and API batch controls.'],
+        ['3A.4', 'Drug Substance Specifications', 'Release and shelf-life acceptance specifications with compendial/analytical justification.'],
+        ['3A.5', 'Analytical Procedures', 'Validated assay, impurity, potency, and release analytical test methods.'],
+        ['3A.6', 'Process Controls', 'API in-process checks, critical step tolerances, and intermediate specifications.'],
+        ['3A.7', 'Drug Product Description', 'Qualitative/quantitative composition, formulation components, and container dosage configuration.'],
+        ['3A.8', 'Drug Product Manufacturing', 'Formulation compounding, filling/loading, process parameters, and batch reproducibility.'],
+        ['3A.9', 'Drug Product Specifications', 'Finished drug constituent release specifications and quality acceptance limits.'],
+        ['3A.10', 'Drug Product Characterization', 'Particle size, rheology, osmolality, deliverable volume, and formulation integrity.'],
+        ['3A.11', 'Drug Product Performance', 'In vitro dissolution, drug-elution kinetics, and delivered-dose uniformity.'],
+        ['3A.12', 'Drug Component CQA', 'Identification and control justification of drug constituent Critical Quality Attributes.'],
+        ['3A.13', 'Drug Component CPP', 'Drug manufacturing Critical Process Parameters governing product CQAs.'],
+        ['3A.14', 'Drug Component Stability', 'Drug substance/product stability protocols, real-time/accelerated data, and shelf-life.'],
+        ['3A.15', 'Container Closure', 'Primary drug-contacting packaging system compatibility, integrity, and extractables.'],
+        ['3A.16', 'Drug Component Risk Assessment', 'FMEA / ICH Q9 quality risk assessment for the drug constituent and impurities.']
+    ]),
+    ...buildM3SubModuleItems('3B', [
+        ['3B.1', 'Biological Source', 'Origin, species/strain, tissue or recombinant source history for biologic constituent.'],
+        ['3B.2', 'Donor/Source Material Characterization', 'Donor eligibility screening, infectious disease testing, and source qualification records.'],
+        ['3B.3', 'Biological Material Processing', 'Harvesting, isolation, cell culture expansion, purification, and aseptic processing.'],
+        ['3B.4', 'Cell/Tissue/Protein Characterization', 'Primary/higher-order structure, biological phenotype, isoforms, and glycosylation profiles.'],
+        ['3B.5', 'Cell Banking', 'MCB/WCB establishment, passage stability, genetic integrity, and bank qualification.'],
+        ['3B.6', 'Biological Manufacturing', 'Upstream/downstream biologic production workflow, scalability, and comparability controls.'],
+        ['3B.7', 'Biological Process Controls', 'In-process bioburden, endotoxin, harvest criteria, and purification IPC limits.'],
+        ['3B.8', 'Identity', 'Orthogonal biological identity confirmation (peptide map, flow cytometry, PCR, or ELISA).'],
+        ['3B.9', 'Purity', 'Process- and product-related impurity profiling (HCP, DNA, aggregates, fragments).'],
+        ['3B.10', 'Potency', 'Mechanism-linked quantitative biological potency assay and reference standard calibration.'],
+        ['3B.11', 'Viability', 'Cell/tissue viability, recovery post-thaw/post-loading, and functional cellular metrics.'],
+        ['3B.12', 'Adventitious Agent Control', 'Viral clearance validation, TSE/BSE control, mycoplasma, and adventitious agent testing.'],
+        ['3B.13', 'Microbiological Control', 'Sterility, bacteriostasis/fungistasis, container bioburden, and aseptic hold limits.'],
+        ['3B.14', 'Genetic/Structural Characterization', 'Sequence fidelity, vector retention, structural variants, and post-translational stability.'],
+        ['3B.15', 'Biologic Component CQA', 'Biological Critical Quality Attributes tied to clinical safety, immunogenicity, and potency.'],
+        ['3B.16', 'Biologic Component CPP', 'Bioprocess Critical Process Parameters maintaining biologic CQAs across lots.'],
+        ['3B.17', 'Biologic Component Stability', 'Real-time, stress, and freeze-thaw biologic stability and potency decay profiles.'],
+        ['3B.18', 'Biologic Component Risk Assessment', 'Biologic safety/potency hazard evaluation including viral, immunogenic, and cold-chain risks.']
+    ]),
+    ...buildM3SubModuleItems('3C', [
+        ['3C.1', 'Device Description', 'Physical geometry, subassemblies, accessories, and principles of device operation.'],
+        ['3C.2', 'Intended Purpose of Device', 'Device delivery/structural function, patient/user interface, and clinical environment.'],
+        ['3C.3', 'Device Classification', 'FDA product code, Class I/II/III regulatory status, and predicate/reference rationale.'],
+        ['3C.4', 'Materials of Construction', 'Chemical formulation, grades, suppliers, and patient-contact duration for device materials.'],
+        ['3C.5', 'Design Requirements', 'System-level user needs, functional specifications, safety, and essential performance requirements.'],
+        ['3C.6', 'Design Inputs', '21 CFR 820.30 / ISO 13485 design input specifications and human-factors constraints.'],
+        ['3C.7', 'Design Outputs', 'Engineering drawings, BOM, firmware specs, DMR records, and acceptance criteria.'],
+        ['3C.8', 'Design Verification', 'Objective bench testing proving design outputs meet all specified design inputs.'],
+        ['3C.9', 'Design Validation', 'Simulated-use, summative human factors, and functional validation under actual use conditions.'],
+        ['3C.10', 'Design Traceability', 'Requirements-to-inputs-to-outputs-to-verification/validation traceability matrix.'],
+        ['3C.11', 'Device Performance', 'Overall functional device reliability, dose delivery accuracy, and lifecycle durability.'],
+        ['3C.12', 'Mechanical Performance', 'Tensile/compression strength, actuation force, fatigue resistance, and structural integrity.'],
+        ['3C.13', 'Electrical/Functional Performance', 'IEC 60601 electrical safety, EMC, software IEC 62304 verification, and alarm/sensor checks.'],
+        ['3C.14', 'Biocompatibility', 'ISO 10993 biological evaluation plan, chemical characterization, and endpoint test reports.'],
+        ['3C.15', 'Sterilization', 'EtO/gamma/steam/aseptic sterilization validation, SAL 10^-6 proof, and residuals.'],
+        ['3C.16', 'Packaging', 'Sterile barrier system (ISO 11607), UDI labeling, and transit shock/vibration qualification.'],
+        ['3C.17', 'Container/Closure Integrity', 'Dye ingress, vacuum decay, or microbial CCIT validation over product shelf life.'],
+        ['3C.18', 'Shelf-Life', 'Real-time and accelerated device aging, material/functional preservation, and expiration dating.'],
+        ['3C.19', 'Device CQA', 'Device Critical Quality Attributes essential for combination-product performance and safety.'],
+        ['3C.20', 'Device CPP', 'Molding, assembly, bonding, and calibration Critical Process Parameters.'],
+        ['3C.21', 'Device Risk Assessment', 'ISO 14971 device DFMEA, PFMEA, use-error FMEA, and risk control verification.']
+    ]),
+    ...buildM3SubModuleItems('3D', [
+        ['3D.1', 'Interaction Characterization', 'Holistic characterization of drug/biologic/device mutual physical and chemical interactions.'],
+        ['3D.2', 'Physical Interaction', 'Adsorption, surface fouling, precipitation, viscosity shifts, and mechanical occlusion.'],
+        ['3D.3', 'Chemical Interaction', 'Extractables/leachables migration, oxidation, hydrolysis, and catalysis at device surfaces.'],
+        ['3D.4', 'Biological Interaction', 'Biologic denaturation, aggregation, cellular attachment, or activity loss on device materials.'],
+        ['3D.5', 'Functional Interaction', 'Delivered dose fidelity, spray/elution pattern, and constituent co-activation behavior.'],
+        ['3D.6', 'Constituent Compatibility', 'Hold-time, co-formulation, priming, and contact compatibility across constituent interfaces.'],
+        ['3D.7', 'Interface Characterization', 'Microstructure, surface energy, coating adherence, and boundary behavior between components.'],
+        ['3D.8', 'Interaction Mechanism', 'Scientific mechanistic model explaining how constituent interfaces modulate performance or safety.'],
+        ['3D.9', 'Interaction Critical Quality Attributes', 'Emergent interaction CQAs (iCQAs) arising solely from combined constituent configuration.'],
+        ['3D.10', 'Interaction Critical Process Parameters', 'Assembly/coating/sterilization parameters influencing constituent-constituent interactions.'],
+        ['3D.11', 'Interaction Performance', 'Combined system performance metrics verifying synergistic or co-delivered efficacy targets.'],
+        ['3D.12', 'Interaction Stability', 'Degradation, binding drift, and elution changes under storage and in-use conditions.'],
+        ['3D.13', 'Interaction Failure Modes', 'Combined-system failure pathways (clogging, delamination, burst release, inactivation).'],
+        ['3D.14', 'Interaction Risk Assessment', 'Risk evaluation prioritizing high-severity constituent interaction hazards and controls.'],
+        ['3D.15', 'Interaction–Clinical Outcome Relationship', 'Justification linking interaction behavior and iCQAs to clinical safety and efficacy outcomes.']
+    ]),
+    ...buildM3SubModuleItems('3E', [
+        ['3E.1', 'Constituent Manufacturing Processes', 'Summary of upstream drug, biologic, and device subcomponent manufacturing flows.'],
+        ['3E.2', 'Overall Manufacturing Strategy', 'End-to-end combination product production philosophy, batch sizing, and supply continuity.'],
+        ['3E.3', 'Component Integration Process', 'Final assembly, drug/biologic loading, coating, pre-filling, or co-packaging operations.'],
+        ['3E.4', 'Integrated Manufacturing Flow', 'Master process flow diagram linking constituent transfers, hold times, and IPC checkpoints.'],
+        ['3E.5', 'Manufacturing Site and Facility', 'Site responsibilities, FEI numbers, cleanroom classifications, and facility layout maps.'],
+        ['3E.6', 'Environmental Controls', 'HVAC, temperature, humidity, differential pressure, viable/non-viable particulate limits.'],
+        ['3E.7', 'Material Controls', 'Incoming QC, supplier audits, CoAs, quarantine, and trace-lot genealogy controls.'],
+        ['3E.8', 'Equipment Controls', 'IQ/OQ/PQ, preventive maintenance, automated assembly calibration, and PLC validation.'],
+        ['3E.9', 'Process Controls', 'Synchronized process monitoring and real-time control loops across integrated steps.'],
+        ['3E.10', 'Critical Process Parameters', 'Master register of component CPPs with validated operating ranges and proven acceptable ranges.'],
+        ['3E.11', 'Integration Critical Process Parameters', 'Integration-specific CPPs (coating thickness, fill weight, weld energy, crimping force).'],
+        ['3E.12', 'In-Process Controls', 'Sampling plans, IPC test methods, action limits, and reject/rework decision criteria.'],
+        ['3E.13', 'Process Validation', 'PPQ Stage 1–3 master plans, executed 3-lot validation reports, and ongoing CPV metrics.'],
+        ['3E.14', 'Cleaning and Cross-Contamination Controls', 'PDE/ADE residue limits, swab/rinse recovery validation, and campaign changeover controls.'],
+        ['3E.15', 'Packaging Process', 'Primary blister/pouch sealing, secondary cartoning, serialized UDI/NDC printing & vision checks.'],
+        ['3E.16', 'Final Product Release', 'Batch record review, CoA/CoC sign-off, and unified release specifications across constituents.'],
+        ['3E.17', 'Manufacturing Deviation Management', 'Deviation/OOS triage, root-cause investigation, and CAPA effectiveness governance.'],
+        ['3E.18', 'Manufacturing Change Control', 'Pre-release and commercial manufacturing change assessment per ICH Q10 & 21 CFR Part 4.'],
+        ['3E.19', 'Combination-Product CGMP Integration', '21 CFR Part 4 streamlined/unified QMS bridging 21 CFR 211/600 and 21 CFR 820/QMSR.'],
+        ['3E.20', 'Manufacturing Traceability', 'EHR/DHR/eBMR bidirectional lot traceability from raw materials to released finished lots.']
+    ]),
+    ...buildM3SubModuleItems('3F', [
+        ['3F.1', 'Constituent Critical Quality Attributes', 'Consolidated drug and biologic CQA targets, criticality rationale, and analytical limits.'],
+        ['3F.2', 'Device Critical Quality Attributes', 'Device essential output and structural quality attributes mapped into unified product specs.'],
+        ['3F.3', 'Integrated Product CQAs', 'Finished combination product Quality Target Product Profile (QTPP) and master CQAs.'],
+        ['3F.4', 'Interaction Critical Quality Attributes', 'Interface-derived iCQAs controlled jointly across materials, formulation, and assembly.'],
+        ['3F.5', 'Constituent Critical Process Parameters', 'Harmonized list of drug/biologic/device CPPs influencing integrated product performance.'],
+        ['3F.6', 'Integration Critical Process Parameters', 'Combined-product iCPPs directly driving iCQAs and final functional specifications.'],
+        ['3F.7', 'CQA–CPP Relationship', 'DoE multivariate linkage matrix relating process inputs to constituent & integrated CQAs.'],
+        ['3F.8', 'CPP–iCQA Relationship', 'Mechanistic and statistical linkage proving how integration CPPs control interaction attributes.'],
+        ['3F.9', 'Design Space', 'Validated multidimensional operating window maintaining CQA/iCQA conformance per ICH Q8.'],
+        ['3F.10', 'Process Capability', 'Cpk / Ppk statistical capability indices demonstrating batch consistency against spec limits.'],
+        ['3F.11', 'Control Strategy', 'Integrated multi-tier control plan covering inputs, IPCs, release specs, and PAT checks.'],
+        ['3F.12', 'Acceptance Criteria', 'Unified statistical and regulatory justification for release and stability acceptance bounds.'],
+        ['3F.13', 'CQA–Clinical Outcome Relationship', 'Clinical exposure-response and usability justification tying CQAs to safety and efficacy.'],
+        ['3F.14', 'CQA–PMOA Relationship', 'Traceability connecting CQAs/iCQAs to the primary mechanism contributing to AW-PMOA.'],
+        ['3F.15', 'Integrated Quality Decision Matrix', 'Weighted governance decision matrix ranking quality criticality, detectability, and controls.']
+    ]),
+    ...buildM3SubModuleItems('3G', [
+        ['3G.1', 'Stability Strategy', 'ICH Q1A/Q5C and ISO 11607/ASTM F1980 overarching stability testing strategy.'],
+        ['3G.2', 'Drug Component Stability', 'Drug stability trends within the integrated dosage/device matrix across storage conditions.'],
+        ['3G.3', 'Biologic Component Stability', 'Biologic potency, aggregation, and structural stability inside finished combination units.'],
+        ['3G.4', 'Device Component Stability', 'Aged polymer mechanics, actuation reliability, adhesive bond, and electronics drift testing.'],
+        ['3G.5', 'Integrated Product Stability', 'Full finished combination-product real-time and accelerated stability batch commitments.'],
+        ['3G.6', 'Interaction Stability', 'Time-dependent constituent adsorption, extractables buildup, and interface aging trends.'],
+        ['3G.7', 'Physical Stability', 'Particulates, color/clarity, phase separation, crystallization, and mechanical integrity over time.'],
+        ['3G.8', 'Chemical Stability', 'Assay decay, hydrolysis, oxidation, photolysis, and forced degradation kinetic pathways.'],
+        ['3G.9', 'Biological Stability', 'Container sterility maintenance, bioburden, endotoxin, and cellular/protein potency preservation.'],
+        ['3G.10', 'Functional Stability', 'Delivered dose accuracy, break-loose/glide force, and activation performance at shelf-life end.'],
+        ['3G.11', 'Degradation Assessment', 'Arrhenius/mechanistic degradation rate modeling and worst-case excursion evaluation.'],
+        ['3G.12', 'Degradation-Product Assessment', 'Identification, ICH Q3B qualification thresholds, and safety review of aged degradants.'],
+        ['3G.13', 'Container-Closure Stability', 'Aged seal strength, moisture/oxygen barrier, and CCI persistence through expiry.'],
+        ['3G.14', 'Transportation Stability', 'ISTA/ASTM shipping thermal cycling, shock, vibration, and altitude pressure testing.'],
+        ['3G.15', 'In-Use Stability', 'Reconstitution/priming hold time, multi-dose in-use stability, and patient handling tolerance.'],
+        ['3G.16', 'Shelf-Life Determination', 'Statistical regression analysis establishing labeled expiration dating and storage instructions.'],
+        ['3G.17', 'Stability-Indicating Methods', 'Forced-degradation specificity validation proving assay methods resolve active vs. degradants.'],
+        ['3G.18', 'Stability Failure Assessment', 'OOT/OOS investigation protocols, root-cause remediation, and market action triggers.']
+    ]),
+    ...buildM3SubModuleItems('3H', [
+        ['3H.1', 'Risk Management Strategy', 'Integrated ISO 14971 & ICH Q9 combination product Risk Management Plan and governance.'],
+        ['3H.2', 'Drug-Related Risks', 'API toxicity, dose variability, degradation impurity, and chemical hazard evaluation.'],
+        ['3H.3', 'Biologic-Related Risks', 'Immunogenicity, loss of potency/viability, contamination, and cold-chain excursion risks.'],
+        ['3H.4', 'Device-Related Risks', 'Mechanical malfunction, software defect, sterility breach, biocompatibility, and use-error risks.'],
+        ['3H.5', 'Manufacturing Risks', 'Integration assembly defects, cross-contamination, calibration drift, and supply-chain risks.'],
+        ['3H.6', 'Interaction Risks', 'Leachables/adsorption hazards, burst/altered release, and combined incompatibility risks.'],
+        ['3H.7', 'Clinical Risks', 'Administration harm, patient misuse, serious adverse device/drug events, and monitoring gaps.'],
+        ['3H.8', 'Hazard Identification', 'Comprehensive hazardous situations register covering intended use and foreseeable misuse.'],
+        ['3H.9', 'Failure Mode Identification', 'Component, interface, manufacturing, and use-related FMEA failure mode catalog.'],
+        ['3H.10', 'Risk Analysis', 'Pre-mitigation severity and probability scoring across quality, interaction, and safety events.'],
+        ['3H.11', 'Risk Evaluation', 'Risk acceptability matrix thresholds distinguishing tolerable vs. unacceptable risk regions.'],
+        ['3H.12', 'Risk Control', 'Inherent safety by design, protective guards, manufacturing IPCs, and labeling mitigations.'],
+        ['3H.13', 'Residual Risk Assessment', 'Post-mitigation verification and individual/overall residual risk acceptability conclusions.'],
+        ['3H.14', 'Benefit–Risk Assessment', 'Structured quality/engineering benefit–risk justification balancing residual product risks.'],
+        ['3H.15', 'Interaction Hazard Matrix', 'Two-dimensional matrix mapping constituent pairs against shared hazards and controls.'],
+        ['3H.16', 'Risk–CQA Relationship', 'Traceability connecting identified product hazards to controlled CQAs and iCQAs.'],
+        ['3H.17', 'Risk–CPP Relationship', 'Linkage proving manufacturing CPPs and IPCs prevent severe failure modes.'],
+        ['3H.18', 'Risk–Clinical Outcome', 'Mapping residual technical and manufacturing risks directly to clinical safety endpoints.'],
+        ['3H.19', 'Integrated Risk Traceability', 'Living traceability connecting M3 risks with the PADE Risk Register and PMS loop.']
+    ])
+]);
+
+export const LEGACY_M3_CHECKLIST_MAP = Object.freeze({
+    'M3-1': '3F.3',
+    'M3-2': '3D.1',
+    'M3-3': '3E.2',
+    'M3-4': '3G.16'
+});
+
 export const LEGACY_CHECKLIST_MAPS = Object.freeze({
     M0: LEGACY_M0_CHECKLIST_MAP,
     M1: LEGACY_M1_CHECKLIST_MAP,
     M2: LEGACY_M2_CHECKLIST_MAP,
+    M3: LEGACY_M3_CHECKLIST_MAP,
     M4: LEGACY_M4_CHECKLIST_MAP,
     M5: LEGACY_M5_CHECKLIST_MAP,
     M6: LEGACY_M6_CHECKLIST_MAP
@@ -1635,12 +1876,8 @@ export const MODULE_INFO = Object.freeze({
         code: 'M3',
         title: 'Integrated Quality, Manufacturing & Interaction',
         summary: 'Constituent specifications, CPPs, CQAs, iCQAs and interaction evidence.',
-        checklist: [
-            { key: 'M3-1', label: 'Constituent Specifications, CQAs & iCQAs', required: true },
-            { key: 'M3-2', label: 'Constituent Interaction & Compatibility Study', required: true },
-            { key: 'M3-3', label: 'Manufacturing Process, CPPs & Control Strategy', required: true },
-            { key: 'M3-4', label: 'Stability & Shelf-Life Summary', required: true }
-        ]
+        subModules: M3_SUBMODULES,
+        checklist: M3_CHECKLIST
     },
     M4: {
         code: 'M4',

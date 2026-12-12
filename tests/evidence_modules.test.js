@@ -51,34 +51,34 @@ describe('Stage 3 — PA-ITD M0–M6 Modules & Evidence Management Engine', () =
     });
 
     it('computes module completion ONLY from Accepted checklist items and tracks pending/rejected/missing separately', () => {
-        // M3 has 4 required checklist items: M3-1, M3-2, M3-3, M3-4
+        // M3 has 142 checklist items across 3A–3H (16/18/21/15/20/15/18/19)
         const evidenceItems = [
             createEvidenceRecord({
                 file: { name: 'cqa.pdf', size: 100 },
                 moduleCode: 'M3',
-                checklistItemKey: 'M3-1',
+                checklistItemKey: '3F.3',
                 evidenceCode: 'EVD-M3-001',
                 status: 'Accepted'
             }),
             createEvidenceRecord({
                 file: { name: 'compat.pdf', size: 100 },
                 moduleCode: 'M3',
-                checklistItemKey: 'M3-2',
+                checklistItemKey: '3D.1',
                 evidenceCode: 'EVD-M3-002',
                 status: 'Under review'
             }),
             createEvidenceRecord({
                 file: { name: 'cpp.pdf', size: 100 },
                 moduleCode: 'M3',
-                checklistItemKey: 'M3-3',
+                checklistItemKey: '3E.2',
                 evidenceCode: 'EVD-M3-003',
                 status: 'Rejected'
             }),
-            // Old superseded file in M3-1 must NOT double-count or inflate
+            // Old superseded file in 3F.3 must NOT double-count or inflate
             createEvidenceRecord({
                 file: { name: 'old_cqa.pdf', size: 100 },
                 moduleCode: 'M3',
-                checklistItemKey: 'M3-1',
+                checklistItemKey: '3F.3',
                 evidenceCode: 'EVD-M3-000',
                 status: 'Superseded'
             }),
@@ -93,19 +93,19 @@ describe('Stage 3 — PA-ITD M0–M6 Modules & Evidence Management Engine', () =
         ];
 
         const m3 = computeModuleChecklistStatus('M3', evidenceItems);
-        expect(m3.totalRequired).toBe(4);
+        expect(m3.totalRequired).toBe(142);
         expect(m3.completedCount).toBe(1);
         expect(m3.pendingCount).toBe(1);
         expect(m3.rejectedCount).toBe(1);
-        expect(m3.missingCount).toBe(1); // M3-4
+        expect(m3.missingCount).toBe(139);
         expect(m3.supplementalCount).toBe(1);
-        expect(m3.completenessPct).toBeCloseTo(25, 5); // 1/4 Accepted = 25%
-        expect(m3.submissionPct).toBeCloseTo(50, 5); // (1 Accepted + 1 Pending)/4 = 50%
+        expect(m3.completenessPct).toBeCloseTo((1 / 142) * 100, 5);
+        expect(m3.submissionPct).toBeCloseTo((2 / 142) * 100, 5);
 
         const summary = computeAllModuleMetrics(evidenceItems);
-        expect(summary.totalRequired).toBe(122);
+        expect(summary.totalRequired).toBe(260);
         expect(summary.totalCompleted).toBe(1);
-        expect(summary.overallCompletenessPct).toBeCloseTo((1 / 122) * 100, 5);
+        expect(summary.overallCompletenessPct).toBeCloseTo((1 / 260) * 100, 5);
     });
 
     it('computes client-side SHA-256 hash matching Node crypto digest and supports metadata search & validation', async () => {
@@ -208,7 +208,7 @@ describe('Stage 3 — PA-ITD M0–M6 Modules & Evidence Management Engine', () =
 
         expect(state.evidenceItems[0].status).toBe('Accepted');
         expect(state.evidenceItems[0].traceability.risk).toBe('R002');
-        expect(document.getElementById('moduleCoverage').textContent).toBe('1%'); // 1/122 = 0.82% -> 1%
+        expect(document.getElementById('moduleCoverage').textContent).toBe('0%'); // 1/260 = 0.38% -> 0%
 
         await openPdfPreview('EVD-M0-001');
         expect(document.getElementById('pdfPreviewModal').classList.contains('hidden')).toBe(false);

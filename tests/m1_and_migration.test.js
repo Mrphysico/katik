@@ -113,7 +113,7 @@ describe('Module M1 18-Item Checklist, Stepper, Migration & Delete/Replace Flow'
         expect(noReviewM1.completenessPct).toBeCloseTo((4 / 18) * 100, 5);
 
         const summary = computeAllModuleMetrics(items);
-        expect(summary.totalRequired).toBe(122); // 15 + 18 + 17 + 4 + 20 + 23 + 25
+        expect(summary.totalRequired).toBe(260); // 15 + 18 + 17 + 142 + 20 + 23 + 25
         expect(summary.totalCompleted).toBe(3);
     });
 
@@ -256,6 +256,6 @@ describe('Module M1 18-Item Checklist, Stepper, Migration & Delete/Replace Flow'
         expect(after.moduleSummary.byModule.M1.missingCount).toBe(18);
         expect(after.moduleSummary.byModule.M1.completenessPct).toBe(0);
         const twinOut = runTwinScenarios(state);
-        expect(twinOut.scenarios[0].results.evidenceGapCount).toBeGreaterThanOrEqual(122);
+        expect(twinOut.scenarios[0].results.evidenceGapCount).toBeGreaterThanOrEqual(260);
     });
 });

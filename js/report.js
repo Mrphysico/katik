@@ -140,7 +140,7 @@ export function buildReport() {
             <tr>
                 <td>${escapeHtml(ev.evidenceCode)}</td>
                 <td>${escapeHtml(ev.documentTitle)} (v${escapeHtml(ev.version)})</td>
-                <td>${escapeHtml(ev.moduleCode)}${ev.checklistItemKey ? ` / ${escapeHtml(ev.checklistItemKey)}` : ''}</td>
+                <td>${escapeHtml(ev.moduleCode)}${ev.subModule ? ` / ${escapeHtml(ev.subModule)}` : ''}${ev.checklistItemKey ? ` / ${escapeHtml(ev.checklistItemKey)}` : ''}</td>
                 <td>${escapeHtml(ev.classification)}</td>
                 <td>${escapeHtml(ev.status)}</td>
                 <td>${escapeHtml((ev.fileHashSha256 || '').slice(0, 16))}…</td>
@@ -155,19 +155,44 @@ export function buildReport() {
         .map((code) => {
             const m = results.moduleSummary.byModule[code];
             const ms = state.modules[code];
-            const missingNote = m.missingKeys?.length
-                ? `<br><small>Missing IDs: ${escapeHtml(m.missingKeys.join(', '))}</small>`
-                : '';
-            return `
+            const naBadge = m.notApplicableCount ? ` | N/A:${m.notApplicableCount}` : '';
+            const missingNote = m.subModuleSummary?.length
+                ? `<br><small>8 sub-modules (3A–3H) — ${m.missingCount} applicable missing (${m.notApplicableCount} N/A excluded)</small>`
+                : m.missingKeys?.length
+                  ? `<br><small>Missing IDs: ${escapeHtml(m.missingKeys.join(', '))}</small>`
+                  : '';
+            const parentRow = `
                 <tr>
                     <td>${escapeHtml(code)}</td>
                     <td>${escapeHtml(MODULE_INFO[code].title)}${missingNote}</td>
-                    <td>${Math.round(m.completenessPct)}% (${m.completedCount}/${m.totalRequired})</td>
-                    <td>P:${m.pendingCount} / R:${m.rejectedCount} / M:${m.missingCount}</td>
+                    <td>${m.totalRequired ? `${Math.round(m.completenessPct)}% (${m.completedCount}/${m.totalRequired})` : 'N/A (0 applicable)'}</td>
+                    <td>P:${m.pendingCount} / R:${m.rejectedCount} / M:${m.missingCount}${naBadge}</td>
                     <td>${escapeHtml(ms?.approvalStatus || 'Draft')}</td>
                     <td>${escapeHtml(ms?.reviewerComments || '—')}</td>
                 </tr>
             `;
+            const subRows = (m.subModuleSummary || [])
+                .map((sub) => {
+                    const subState = ms?.subModules?.[sub.code];
+                    const subMissing = sub.missingKeys?.length
+                        ? `<br><small>Missing IDs: ${escapeHtml(sub.missingKeys.join(', '))}</small>`
+                        : '';
+                    const subNaNote = sub.notApplicable
+                        ? `<br><small>Not applicable${sub.naJustification ? `: ${escapeHtml(sub.naJustification)}` : ''}</small>`
+                        : '';
+                    return `
+                        <tr style="background:rgba(255,255,255,0.02)">
+                            <td>↳ ${escapeHtml(sub.code)}</td>
+                            <td>${escapeHtml(sub.title)}${subNaNote}${subMissing}</td>
+                            <td>${sub.notApplicable || sub.totalRequired === 0 ? `N/A (${sub.notApplicableCount} excl.)` : `${Math.round(sub.completenessPct)}% (${sub.completedCount}/${sub.totalRequired})`}</td>
+                            <td>P:${sub.pendingCount} / R:${sub.rejectedCount} / M:${sub.missingCount} / N/A:${sub.notApplicableCount}</td>
+                            <td>${escapeHtml(subState?.approvalStatus || 'Draft')}</td>
+                            <td>${escapeHtml(subState?.reviewerComments || '—')}</td>
+                        </tr>
+                    `;
+                })
+                .join('');
+            return parentRow + subRows;
         })
         .join('');
 
@@ -492,7 +517,7 @@ export async function generateFullAssessmentPdfDoc() {
     const evLines = state.evidenceItems.length
         ? state.evidenceItems.map(
               (ev) =>
-                  `${ev.evidenceCode} | ${ev.documentTitle} v${ev.version} | ${ev.moduleCode} | ${ev.status} | SHA-256: ${ev.fileHashSha256.slice(0, 20)}... | Crit: ${ev.traceability?.criterion || '—'}, Risk: ${ev.traceability?.risk || '—'}`
+                  `${ev.evidenceCode} | ${ev.documentTitle} v${ev.version} | ${ev.moduleCode}${ev.subModule ? `/${ev.subModule}` : ''} | ${ev.status} | SHA-256: ${ev.fileHashSha256.slice(0, 20)}... | Crit: ${ev.traceability?.criterion || '—'}, Risk: ${ev.traceability?.risk || '—'}`
           )
         : ['No evidence files registered.'];
     writeWrappedLines(doc, evLines, 34);
@@ -500,10 +525,26 @@ export async function generateFullAssessmentPdfDoc() {
     // Page 5: M0-M6 Completeness
     doc.addPage();
     addPdfHeaderFooter(doc, '5. PA-ITD M0–M6 Documentation Completeness', meta, 5, totalPages);
-    const modLines = Object.keys(MODULE_INFO).map((code) => {
+    const modLines = [];
+    Object.keys(MODULE_INFO).forEach((code) => {
         const m = results.moduleSummary.byModule[code];
-        const missingList = m.missingKeys?.length ? ` [${m.missingKeys.join(', ')}]` : '';
-        return `${code} (${MODULE_INFO[code].title}): ${Math.round(m.completenessPct)}% (${m.completedCount}/${m.totalRequired} Accepted) | Pending: ${m.pendingCount}, Rejected: ${m.rejectedCount}, Missing: ${m.missingCount}${missingList}`;
+        const naPart = m.notApplicableCount ? `, N/A: ${m.notApplicableCount}` : '';
+        if (m.subModuleSummary?.length) {
+            modLines.push(
+                `${code} (${MODULE_INFO[code].title}): ${m.totalRequired ? `${Math.round(m.completenessPct)}% (${m.completedCount}/${m.totalRequired} applicable Accepted)` : 'N/A'} | Pending: ${m.pendingCount}, Rejected: ${m.rejectedCount}, Missing: ${m.missingCount}${naPart}`
+            );
+            m.subModuleSummary.forEach((s) => {
+                const subNa = s.notApplicableCount ? `, N/A: ${s.notApplicableCount}` : '';
+                modLines.push(
+                    `  ${s.code} ${s.title}: ${s.notApplicable || s.totalRequired === 0 ? `Not Applicable (${s.notApplicableCount} excl.)` : `${Math.round(s.completenessPct)}% (${s.completedCount}/${s.totalRequired})`} | P:${s.pendingCount} R:${s.rejectedCount} M:${s.missingCount}${subNa}`
+                );
+            });
+        } else {
+            const missingList = m.missingKeys?.length ? ` [${m.missingKeys.join(', ')}]` : '';
+            modLines.push(
+                `${code} (${MODULE_INFO[code].title}): ${Math.round(m.completenessPct)}% (${m.completedCount}/${m.totalRequired} Accepted) | Pending: ${m.pendingCount}, Rejected: ${m.rejectedCount}, Missing: ${m.missingCount}${naPart}${missingList}`
+            );
+        }
     });
     writeWrappedLines(doc, modLines, 34);
 
@@ -594,7 +635,7 @@ export async function generateTraceabilityPdfDoc() {
         ...(state.evidenceItems.length
             ? state.evidenceItems.map(
                   (ev) =>
-                      `${ev.evidenceCode} [${ev.moduleCode}${ev.checklistItemKey ? `/${ev.checklistItemKey}` : ''}] "${ev.documentTitle}" v${ev.version} (${ev.status}) | Class: ${ev.classification} | SHA-256: ${ev.fileHashSha256} | Links -> Criterion: ${ev.traceability?.criterion || '—'}, CQA: ${ev.traceability?.qualityAttribute || '—'}, Risk: ${ev.traceability?.risk || '—'}, Conclusion: ${ev.traceability?.conclusion || '—'}`
+                      `${ev.evidenceCode} [${ev.moduleCode}${ev.subModule ? `/${ev.subModule}` : ''}${ev.checklistItemKey ? `/${ev.checklistItemKey}` : ''}] "${ev.documentTitle}" v${ev.version} (${ev.status}) | Class: ${ev.classification} | SHA-256: ${ev.fileHashSha256} | Links -> Criterion: ${ev.traceability?.criterion || '—'}, CQA: ${ev.traceability?.qualityAttribute || '—'}, Risk: ${ev.traceability?.risk || '—'}, Conclusion: ${ev.traceability?.conclusion || '—'}`
               )
             : ['No evidence records registered.'])
     ];

@@ -9,6 +9,7 @@ import {
     APP_META,
     CRITERIA,
     DEFAULT_WEIGHTS,
+    M3_SUBMODULES,
     METHODOLOGY_VERSION,
     MODULE_INFO,
     SCORE_DEFINITIONS
@@ -405,16 +406,63 @@ export function computeConstituentCompleteness(constituents) {
     };
 }
 
+export function resolveSubModuleFromKey(checklistItemKey, moduleCode = 'M3') {
+    const raw = String(checklistItemKey || '').trim();
+    if (!raw || moduleCode !== 'M3') return '';
+    const found = (MODULE_INFO.M3?.checklist || []).find((it) => it.key === raw);
+    if (found?.subModule) return found.subModule;
+    const match = raw.match(/^(3[A-H])\./i);
+    return match ? match[1].toUpperCase() : '';
+}
+
+/**
+ * Advisory suggestion helper: inspects constituent types (Drug / Biological product /
+ * Medical device) and flags M3 sub-modules that may be candidates for "Not applicable".
+ * Never hides anything automatically or bypasses Reviewer/Admin justification.
+ */
+export function getM3ApplicabilitySuggestions(constituents = []) {
+    const list = Array.isArray(constituents) ? constituents : [];
+    const typed = list.filter((c) => Boolean(String(c?.type || '').trim()));
+    const hasTypedConstituents = typed.length > 0;
+    const bySubModule = {};
+
+    M3_SUBMODULES.forEach((sub) => {
+        if (!sub.constituentTypeMatch) return;
+        const target = sub.constituentTypeMatch.toLowerCase();
+        const present = typed.some((c) => {
+            const ct = String(c.type || '').trim().toLowerCase();
+            if (target.includes('biologic')) return ct.includes('biologic');
+            if (target.includes('device')) return ct.includes('device');
+            return ct.includes(target);
+        });
+        bySubModule[sub.code] = {
+            subModule: sub.code,
+            constituentTypeMatch: sub.constituentTypeMatch,
+            suggestedNotApplicable: hasTypedConstituents && !present,
+            reason:
+                hasTypedConstituents && !present
+                    ? `No "${sub.constituentTypeMatch}" constituent configured in Product Setup.`
+                    : ''
+        };
+    });
+
+    return { hasTypedConstituents, bySubModule };
+}
+
 /**
  * Pure checklist-driven completion math for one PA-ITD module (M0–M6).
- * Completion % is computed STRICTLY from required checklist items where linked
- * active evidence status === "Accepted". Completed, Pending, Rejected, and Missing
- * counts are tracked separately.
+ * Completion % = Accepted required checklist items / Applicable required items.
+ * Not-applicable items/sub-modules are excluded from the denominator and tracked separately.
+ * Superseded files are ignored in active slot evaluation.
  */
 export function computeModuleChecklistStatus(moduleCode, evidenceItems = [], options = {}) {
     const requireReviewApproval = options.requireReviewApproval !== false;
     const def = MODULE_INFO[moduleCode];
     const checklist = def?.checklist || [];
+    const modState = options.moduleState || {};
+    const subModStates = modState.subModules || {};
+    const itemApp = modState.itemApplicability || {};
+
     const activeItems = (evidenceItems || []).filter(
         (e) => e.moduleCode === moduleCode && e.status !== 'Superseded'
     );
@@ -423,8 +471,19 @@ export function computeModuleChecklistStatus(moduleCode, evidenceItems = [], opt
     let pendingCount = 0;
     let rejectedCount = 0;
     let missingCount = 0;
+    let notApplicableCount = 0;
 
     const itemStates = checklist.map((req) => {
+        const subCode = req.subModule || '';
+        const isSubNa = Boolean(subCode && subModStates[subCode]?.notApplicable);
+        const isItemNa = Boolean(itemApp[req.key]?.notApplicable);
+        const isNotApplicable = isSubNa || isItemNa;
+        const naJustification = isItemNa
+            ? String(itemApp[req.key]?.justification || '').trim()
+            : isSubNa
+              ? String(subModStates[subCode]?.naJustification || '').trim()
+              : '';
+
         const matches = activeItems.filter(
             (e) => e.checklistItemKey === req.key && e.status !== 'Not uploaded'
         );
@@ -443,24 +502,29 @@ export function computeModuleChecklistStatus(moduleCode, evidenceItems = [], opt
                 ).includes(e.status)
             );
             const rejected = matches.find((e) => e.status === 'Rejected');
+            activeEvidence = accepted || pending || rejected || null;
 
-            if (accepted) {
-                bucket = 'completed';
-                activeEvidence = accepted;
-                completedCount += 1;
-            } else if (pending) {
-                bucket = 'pending';
-                activeEvidence = pending;
-                pendingCount += 1;
-            } else if (rejected) {
-                bucket = 'rejected';
-                activeEvidence = rejected;
-                rejectedCount += 1;
-            } else {
-                missingCount += 1;
+            if (!isNotApplicable) {
+                if (accepted) {
+                    bucket = 'completed';
+                    completedCount += 1;
+                } else if (pending) {
+                    bucket = 'pending';
+                    pendingCount += 1;
+                } else if (rejected) {
+                    bucket = 'rejected';
+                    rejectedCount += 1;
+                } else {
+                    missingCount += 1;
+                }
             }
-        } else {
+        } else if (!isNotApplicable) {
             missingCount += 1;
+        }
+
+        if (isNotApplicable) {
+            bucket = 'not_applicable';
+            notApplicableCount += 1;
         }
 
         return {
@@ -468,12 +532,43 @@ export function computeModuleChecklistStatus(moduleCode, evidenceItems = [], opt
             label: req.label,
             description: req.description || '',
             group: req.group || '',
+            subModule: subCode,
             required: req.required,
+            notApplicable: isNotApplicable,
+            isSubModuleNa: isSubNa,
+            isItemNa,
+            naJustification,
             bucket,
             evidenceCode: activeEvidence?.evidenceCode || null,
-            status: activeEvidence?.status || 'Not uploaded'
+            status: isNotApplicable
+                ? 'Not applicable'
+                : activeEvidence?.status || 'Not uploaded'
         };
     });
+
+    const summarizeSubset = (subsetItems) => {
+        const totalCat = subsetItems.length;
+        const sNa = subsetItems.filter((i) => i.bucket === 'not_applicable').length;
+        const sApplicable = Math.max(0, totalCat - sNa);
+        const sCompleted = subsetItems.filter((i) => i.bucket === 'completed').length;
+        const sPending = subsetItems.filter((i) => i.bucket === 'pending').length;
+        const sRejected = subsetItems.filter((i) => i.bucket === 'rejected').length;
+        const sMissing = subsetItems.filter((i) => i.bucket === 'missing').length;
+        return {
+            totalCatalogCount: totalCat,
+            totalRequired: sApplicable,
+            applicableCount: sApplicable,
+            notApplicableCount: sNa,
+            completedCount: sCompleted,
+            pendingCount: sPending,
+            rejectedCount: sRejected,
+            missingCount: sMissing,
+            missingKeys: subsetItems.filter((i) => i.bucket === 'missing').map((i) => i.key),
+            notApplicableKeys: subsetItems.filter((i) => i.bucket === 'not_applicable').map((i) => i.key),
+            completenessPct: sApplicable ? (sCompleted / sApplicable) * 100 : 0,
+            submissionPct: sApplicable ? ((sCompleted + sPending) / sApplicable) * 100 : 0
+        };
+    };
 
     const groupOrder = [];
     const groupBuckets = new Map();
@@ -487,26 +582,46 @@ export function computeModuleChecklistStatus(moduleCode, evidenceItems = [], opt
     });
     const groupSummary = groupOrder.map((groupName) => {
         const grpItems = groupBuckets.get(groupName);
-        const gTotal = grpItems.length;
-        const gCompleted = grpItems.filter((i) => i.bucket === 'completed').length;
-        const gPending = grpItems.filter((i) => i.bucket === 'pending').length;
-        const gRejected = grpItems.filter((i) => i.bucket === 'rejected').length;
-        const gMissing = grpItems.filter((i) => i.bucket === 'missing').length;
         return {
             group: groupName,
-            totalRequired: gTotal,
-            completedCount: gCompleted,
-            pendingCount: gPending,
-            rejectedCount: gRejected,
-            missingCount: gMissing,
-            completenessPct: gTotal ? (gCompleted / gTotal) * 100 : 0,
-            submissionPct: gTotal ? ((gCompleted + gPending) / gTotal) * 100 : 0,
+            ...summarizeSubset(grpItems),
             items: grpItems
         };
     });
 
+    const subModuleDefs = def?.subModules || [];
+    const subModuleSummary = subModuleDefs.map((subDef) => {
+        const subItems = itemStates.filter((i) => i.subModule === subDef.code);
+        const subStats = summarizeSubset(subItems);
+        const sState = subModStates[subDef.code] || {};
+        const subMarkedNa = Boolean(sState.notApplicable || (subItems.length > 0 && subStats.applicableCount === 0));
+        let subDerived = 'Not Started';
+        if (subMarkedNa) {
+            subDerived = 'Not Applicable';
+        } else if (subStats.applicableCount > 0 && subStats.completedCount === subStats.applicableCount) {
+            subDerived = 'Complete';
+        } else if (subStats.completedCount > 0 || subStats.pendingCount > 0 || subStats.rejectedCount > 0) {
+            subDerived = 'In Progress';
+        }
+        return {
+            code: subDef.code,
+            subModule: subDef.code,
+            title: subDef.title,
+            shortTitle: subDef.shortTitle || subDef.title,
+            summary: subDef.summary || '',
+            constituentTypeMatch: subDef.constituentTypeMatch || '',
+            ...subStats,
+            notApplicable: subMarkedNa,
+            naJustification: String(sState.naJustification || '').trim(),
+            derivedState: subDerived,
+            items: subItems
+        };
+    });
+
     const missingKeys = itemStates.filter((i) => i.bucket === 'missing').map((i) => i.key);
-    const totalRequired = checklist.length;
+    const notApplicableKeys = itemStates.filter((i) => i.bucket === 'not_applicable').map((i) => i.key);
+    const totalCatalogCount = checklist.length;
+    const totalRequired = Math.max(0, totalCatalogCount - notApplicableCount);
     const completenessPct = totalRequired ? (completedCount / totalRequired) * 100 : 0;
     const submissionPct = totalRequired ? ((completedCount + pendingCount) / totalRequired) * 100 : 0;
     const supplementalCount = activeItems.filter((e) => !e.checklistItemKey).length;
@@ -514,6 +629,8 @@ export function computeModuleChecklistStatus(moduleCode, evidenceItems = [], opt
     let derivedState = 'Not Started';
     if (totalRequired > 0 && completedCount === totalRequired) {
         derivedState = 'Complete';
+    } else if (totalCatalogCount > 0 && totalRequired === 0) {
+        derivedState = 'Not Applicable';
     } else if (completedCount > 0 || pendingCount > 0 || rejectedCount > 0) {
         derivedState = 'In Progress';
     }
@@ -521,7 +638,11 @@ export function computeModuleChecklistStatus(moduleCode, evidenceItems = [], opt
     return {
         moduleCode,
         title: def?.title || moduleCode,
+        totalCatalogCount,
         totalRequired,
+        applicableCount: totalRequired,
+        notApplicableCount,
+        notApplicableKeys,
         completedCount,
         pendingCount,
         rejectedCount,
@@ -532,26 +653,33 @@ export function computeModuleChecklistStatus(moduleCode, evidenceItems = [], opt
         submissionPct,
         derivedState,
         groupSummary,
+        subModuleSummary,
         items: itemStates
     };
 }
 
-export function computeAllModuleMetrics(evidenceItems = []) {
+export function computeAllModuleMetrics(evidenceItems = [], modulesState = {}) {
     const byModule = {};
+    let totalCatalogCount = 0;
     let totalRequired = 0;
     let totalCompleted = 0;
     let totalPending = 0;
     let totalRejected = 0;
     let totalMissing = 0;
+    let totalNotApplicable = 0;
 
     Object.keys(MODULE_INFO).forEach((code) => {
-        const mod = computeModuleChecklistStatus(code, evidenceItems);
+        const mod = computeModuleChecklistStatus(code, evidenceItems, {
+            moduleState: modulesState?.[code]
+        });
         byModule[code] = mod;
+        totalCatalogCount += mod.totalCatalogCount;
         totalRequired += mod.totalRequired;
         totalCompleted += mod.completedCount;
         totalPending += mod.pendingCount;
         totalRejected += mod.rejectedCount;
         totalMissing += mod.missingCount;
+        totalNotApplicable += mod.notApplicableCount;
     });
 
     const overallCompletenessPct = totalRequired ? (totalCompleted / totalRequired) * 100 : 0;
@@ -561,18 +689,20 @@ export function computeAllModuleMetrics(evidenceItems = []) {
 
     return {
         byModule,
+        totalCatalogCount,
         totalRequired,
         totalCompleted,
         totalPending,
         totalRejected,
         totalMissing,
+        totalNotApplicable,
         overallCompletenessPct,
         overallSubmissionPct
     };
 }
 
-export function computeDocumentationMetrics(evidenceItems = [], constituentResults = []) {
-    const moduleSummary = computeAllModuleMetrics(evidenceItems);
+export function computeDocumentationMetrics(evidenceItems = [], constituentResults = [], modulesState = {}) {
+    const moduleSummary = computeAllModuleMetrics(evidenceItems, modulesState);
     const moduleCoverage = moduleSummary.overallCompletenessPct;
 
     const totalSlots = (constituentResults?.length || 0) * 5;
@@ -644,7 +774,11 @@ export function computeAllResults(inputState) {
 
     const productCompleteness = computeProductCompleteness(inputState?.product);
     const constituentCompleteness = computeConstituentCompleteness(constituents);
-    const docMetrics = computeDocumentationMetrics(inputState?.evidenceItems || [], constituentResults);
+    const docMetrics = computeDocumentationMetrics(
+        inputState?.evidenceItems || [],
+        constituentResults,
+        inputState?.modules || {}
+    );
 
     // Scoring Consistency (C): 0 when no criteria assessed; otherwise parity + evidence backing
     const totalAssessedAll = constituentResults.reduce((s, r) => s + r.assessedTotalCount, 0);
@@ -1038,6 +1172,7 @@ function buildExplanations(ctx) {
             { label: 'M0 Regulatory Intelligence', value: `${ctx.docMetrics.moduleSummary.byModule.M0?.completedCount || 0} / ${ctx.docMetrics.moduleSummary.byModule.M0?.totalRequired || 15}` },
             { label: 'M1 Administrative & Regulatory Strategy', value: `${ctx.docMetrics.moduleSummary.byModule.M1?.completedCount || 0} / ${ctx.docMetrics.moduleSummary.byModule.M1?.totalRequired || 18}` },
             { label: 'M2 Integrated Product & Benefit–Risk Summaries', value: `${ctx.docMetrics.moduleSummary.byModule.M2?.completedCount || 0} / ${ctx.docMetrics.moduleSummary.byModule.M2?.totalRequired || 17}` },
+            { label: 'M3 Integrated Quality, Manufacturing & Interaction', value: `${ctx.docMetrics.moduleSummary.byModule.M3?.completedCount || 0} / ${ctx.docMetrics.moduleSummary.byModule.M3?.totalRequired || 142}${ctx.docMetrics.moduleSummary.byModule.M3?.notApplicableCount ? ` (${ctx.docMetrics.moduleSummary.byModule.M3.notApplicableCount} N/A excluded)` : ''}` },
             { label: 'M4 Integrated Nonclinical Documentation', value: `${ctx.docMetrics.moduleSummary.byModule.M4?.completedCount || 0} / ${ctx.docMetrics.moduleSummary.byModule.M4?.totalRequired || 20}` },
             { label: 'M5 Integrated Clinical Documentation', value: `${ctx.docMetrics.moduleSummary.byModule.M5?.completedCount || 0} / ${ctx.docMetrics.moduleSummary.byModule.M5?.totalRequired || 23}` },
             { label: 'M6 Lifecycle Regulatory Intelligence & Postmarket Management', value: `${ctx.docMetrics.moduleSummary.byModule.M6?.completedCount || 0} / ${ctx.docMetrics.moduleSummary.byModule.M6?.totalRequired || 25}` },
@@ -1063,6 +1198,9 @@ function buildExplanations(ctx) {
                       ...(ctx.docMetrics.moduleSummary.byModule.M2?.missingKeys?.length
                           ? [`M2 missing IDs: ${ctx.docMetrics.moduleSummary.byModule.M2.missingKeys.join(', ')}`]
                           : []),
+                      ...((ctx.docMetrics.moduleSummary.byModule.M3?.subModuleSummary || [])
+                          .filter((s) => s.missingKeys?.length)
+                          .map((s) => `M3 ${s.code} missing (${s.missingCount}): ${s.missingKeys.join(', ')}`)),
                       ...(ctx.docMetrics.moduleSummary.byModule.M4?.missingKeys?.length
                           ? [`M4 missing IDs: ${ctx.docMetrics.moduleSummary.byModule.M4.missingKeys.join(', ')}`]
                           : []),
@@ -1208,7 +1346,7 @@ export function analyzeEvidenceHarmonization(inputState, computedResults) {
     });
 
     // 4. Consistency & Source Reliability (0–100)
-    const totalReq = computedResults?.moduleSummary?.totalRequired || 122;
+    const totalReq = computedResults?.moduleSummary?.totalRequired || 260;
     const missingRatio = clamp((computedResults?.moduleSummary?.totalMissing || 0) / totalReq, 0, 1);
     const hasAnyInput = activeEvidence.length > 0 || (computedResults?.primaryScore ?? null) !== null;
 

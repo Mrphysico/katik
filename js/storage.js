@@ -5,7 +5,7 @@
  */
 
 import { APP_META, CRITERIA, METHODOLOGY_VERSION, MODULE_INFO } from './config.js';
-import { computeAllResults } from './calculations.js';
+import { computeAllResults, resolveSubModuleFromKey } from './calculations.js';
 import { canDeleteEvidence } from './auth.js';
 import { migrateLegacyEvidenceItems } from './evidence.js';
 import { createConstituent, createInitialModulesState, createInitialState, state } from './state.js';
@@ -128,6 +128,10 @@ export async function persistEvidenceToSupabase({ projectId, evidenceRecord, fil
         owner_id: user.id,
         evidence_code: evidenceRecord.evidenceCode,
         module_code: evidenceRecord.moduleCode,
+        sub_module:
+            evidenceRecord.subModule ||
+            resolveSubModuleFromKey(evidenceRecord.checklistItemKey, evidenceRecord.moduleCode) ||
+            null,
         checklist_item_key: evidenceRecord.checklistItemKey || null,
         document_title: evidenceRecord.documentTitle,
         document_type: evidenceRecord.documentType,
@@ -290,7 +294,13 @@ export async function persistModuleStatusToSupabase({ projectId, moduleState, mo
     const row = {
         project_id: projectId,
         module_code: moduleState.code,
-        checklist_state: moduleMetrics.items,
+        checklist_state: moduleState.subModules
+            ? {
+                  items: moduleMetrics.items,
+                  subModules: moduleState.subModules,
+                  itemApplicability: moduleState.itemApplicability || {}
+              }
+            : moduleMetrics.items,
         completed_count: moduleMetrics.completedCount,
         pending_count: moduleMetrics.pendingCount,
         rejected_count: moduleMetrics.rejectedCount,
@@ -643,6 +653,7 @@ export async function restoreProjectById(projectId) {
             (evRes.data || []).map((e) => ({
                 evidenceCode: e.evidence_code,
                 moduleCode: e.module_code,
+                subModule: e.sub_module || resolveSubModuleFromKey(e.checklist_item_key, e.module_code),
                 checklistItemKey: e.checklist_item_key || '',
                 documentTitle: e.document_title,
                 documentType: e.document_type,
@@ -675,12 +686,28 @@ export async function restoreProjectById(projectId) {
         const freshMods = createInitialModulesState();
         (modRes.data || []).forEach((m) => {
             if (freshMods[m.module_code]) {
+                const cs = m.checklist_state;
+                const base = freshMods[m.module_code];
+                const mergedSubModules = base.subModules
+                    ? Object.fromEntries(
+                          Object.keys(base.subModules).map((sc) => [
+                              sc,
+                              { ...base.subModules[sc], ...(cs && !Array.isArray(cs) ? cs.subModules?.[sc] || {} : {}) }
+                          ])
+                      )
+                    : undefined;
                 freshMods[m.module_code] = {
                     code: m.module_code,
                     scientificJustification: m.scientific_justification || '',
                     reviewerComments: m.reviewer_comments || '',
                     approvalStatus: m.approval_status || 'Draft',
-                    lastModifiedAt: m.last_modified_at
+                    lastModifiedAt: m.last_modified_at,
+                    ...(mergedSubModules
+                        ? {
+                              subModules: mergedSubModules,
+                              itemApplicability: cs && !Array.isArray(cs) ? cs.itemApplicability || {} : {}
+                          }
+                        : {})
                 };
             }
         });
@@ -844,7 +871,30 @@ export function applyImportedPayload(payload) {
         ...c
     }));
     state.weightConfig = payload.weightConfig || fresh.weightConfig;
-    state.modules = { ...fresh.modules, ...(payload.modules || {}) };
+    state.modules = Object.fromEntries(
+        Object.keys(fresh.modules).map((code) => {
+            const freshMod = fresh.modules[code];
+            const impMod = payload.modules?.[code] || {};
+            if (!freshMod.subModules) {
+                return [code, { ...freshMod, ...impMod }];
+            }
+            const mergedSub = Object.fromEntries(
+                Object.keys(freshMod.subModules).map((sc) => [
+                    sc,
+                    { ...freshMod.subModules[sc], ...(impMod.subModules?.[sc] || {}) }
+                ])
+            );
+            return [
+                code,
+                {
+                    ...freshMod,
+                    ...impMod,
+                    subModules: mergedSub,
+                    itemApplicability: impMod.itemApplicability || {}
+                }
+            ];
+        })
+    );
     state.evidenceItems = migrateLegacyEvidenceItems(
         (payload.evidenceItems || []).map((e) => ({ ...e, localFile: null }))
     );

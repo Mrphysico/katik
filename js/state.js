@@ -46,12 +46,28 @@ export function createInitialModulesState() {
     const nowIso = new Date().toISOString();
     const map = {};
     Object.keys(MODULE_INFO).forEach((code) => {
+        const subDefs = MODULE_INFO[code]?.subModules || [];
+        const subModules = {};
+        subDefs.forEach((sub) => {
+            subModules[sub.code] = {
+                code: sub.code,
+                scientificJustification: '',
+                reviewerComments: '',
+                approvalStatus: 'Draft',
+                lastModifiedAt: nowIso,
+                notApplicable: false,
+                naJustification: '',
+                naUpdatedBy: '',
+                naUpdatedAt: ''
+            };
+        });
         map[code] = {
             code,
             scientificJustification: '',
             reviewerComments: '',
             approvalStatus: 'Draft',
-            lastModifiedAt: nowIso
+            lastModifiedAt: nowIso,
+            ...(subDefs.length ? { subModules, itemApplicability: {} } : {})
         };
     });
     return map;

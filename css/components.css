@@ -1176,11 +1176,199 @@ input[type="file"] {
     font-size: 11px;
 }
 
+.checklist-na-note {
+    display: inline-block;
+    margin-top: 3px;
+    color: #d6c5ff;
+    font-size: 11px;
+}
+
+.pill.na-pill,
+.m0-step-btn.status-not_applicable,
+.module-step-btn.status-not_applicable {
+    border-style: dashed;
+    border-color: rgba(186, 168, 255, 0.45);
+    background: rgba(162, 140, 255, 0.1);
+    color: #e3dbff;
+}
+
+.checklist-row-na td {
+    opacity: 0.78;
+}
+
+.m3-summary-strip {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 8px;
+    margin: 12px 0;
+}
+
+.m3-summary-chip {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 9px 10px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.025);
+    color: #e2ecff;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.m3-summary-chip.is-open,
+.m3-summary-chip:hover {
+    border-color: rgba(91, 140, 255, 0.65);
+    background: rgba(91, 140, 255, 0.12);
+}
+
+.m3-summary-top {
+    display: flex;
+    width: 100%;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+}
+
+.m3-summary-name {
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.3;
+}
+
+.m3-summary-chip small {
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.m3-submod-toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+}
+
+.m3-submodules-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.m3-submod-card {
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    background: rgba(9, 20, 38, 0.58);
+    overflow: hidden;
+}
+
+.m3-submod-card.is-open {
+    border-color: rgba(91, 140, 255, 0.5);
+}
+
+.m3-submod-toggle {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 0;
+    background: rgba(255, 255, 255, 0.025);
+    color: #eaf2ff;
+    text-align: left;
+    cursor: pointer;
+    flex-wrap: wrap;
+}
+
+.m3-submod-toggle:hover {
+    background: rgba(91, 140, 255, 0.09);
+}
+
+.m3-submod-head-left {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 220px;
+    flex: 1 1 280px;
+}
+
+.m3-submod-head-left small {
+    color: var(--muted);
+    font-size: 11.5px;
+}
+
+.m3-submod-head-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.m3-submod-body {
+    padding: 12px 14px 14px;
+    border-top: 1px solid var(--line);
+}
+
+.m3-applicability-panel {
+    margin-bottom: 12px;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid rgba(186, 168, 255, 0.3);
+    background: rgba(162, 140, 255, 0.06);
+}
+
+.m3-applicability-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+}
+
+.m3-na-check-label {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    color: #e6e9ff;
+    cursor: pointer;
+}
+
+.m3-applicability-input-row,
+.na-editor-controls {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.m3-applicability-input-row input,
+.na-editor-controls input {
+    flex: 1 1 260px;
+}
+
+.na-editor-row td {
+    background: rgba(162, 140, 255, 0.08);
+    padding: 10px 12px;
+}
+
+.na-editor-box {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
 @media (max-width: 1100px) {
     .grouped-stepper-row {
         grid-template-columns: 1fr;
     }
-    .grouped-stepper-track {
+    .grouped-stepper-track,
+    .m3-summary-strip {
         grid-template-columns: repeat(3, minmax(0, 1fr));
     }
 }
@@ -1195,7 +1383,8 @@ input[type="file"] {
 @media (max-width: 650px) {
     .m0-stepper-grid,
     .m0-stepper-grid.cols-4,
-    .grouped-stepper-track {
+    .grouped-stepper-track,
+    .m3-summary-strip {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
     .toast-region {

@@ -110,7 +110,7 @@ describe('Module M6 25-Item Grouped Lifecycle Checklist, Stepper, Links, Concept
         expect(M6_CHECKLIST.every((item) => item.module === 'M6' && item.id === item.key && item.group)).toBe(true);
     });
 
-    it('computes M6 overall and per-group completion % out of 25, missing IDs, and 122 total items', () => {
+    it('computes M6 overall and per-group completion % out of 25, missing IDs, and 260 total items', () => {
         const items = [
             // Group 1 (5 items): 2 Accepted -> 40%, 1 Uploaded
             createEvidenceRecord({ moduleCode: 'M6', checklistItemKey: '6.1', evidenceCode: 'EVD-M6-001', status: 'Accepted' }),
@@ -182,7 +182,7 @@ describe('Module M6 25-Item Grouped Lifecycle Checklist, Stepper, Links, Concept
         expect(noReviewM6.groupSummary[0].completedCount).toBe(3);
 
         const summary = computeAllModuleMetrics(items);
-        expect(summary.totalRequired).toBe(122); // 15 + 18 + 17 + 4 + 20 + 23 + 25
+        expect(summary.totalRequired).toBe(260); // 15 + 18 + 17 + 142 + 20 + 23 + 25
         expect(summary.totalCompleted).toBe(11);
     });
 
@@ -360,6 +360,6 @@ describe('Module M6 25-Item Grouped Lifecycle Checklist, Stepper, Links, Concept
         expect(after.moduleSummary.byModule.M6.completenessPct).toBe(0);
         expect(after.moduleSummary.byModule.M6.groupSummary.every((g) => g.completenessPct === 0)).toBe(true);
         const twinOut = runTwinScenarios(state);
-        expect(twinOut.scenarios[0].results.evidenceGapCount).toBeGreaterThanOrEqual(122);
+        expect(twinOut.scenarios[0].results.evidenceGapCount).toBeGreaterThanOrEqual(260);
     });
 });
