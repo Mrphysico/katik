@@ -37,6 +37,12 @@ export const APP_META = Object.freeze({
             role: 'Creator, Principal Software Author & Regulatory Framework Designer',
             contribution:
                 'Original PA-ITD architecture, AW-PMOA methodology concept, RCI/PCI/Twin design, UI/UX ownership, and product direction.'
+        },
+        {
+            name: 'Purvi Shah',
+            role: 'Contributor',
+            contribution:
+                'PADE Version 1.0.0 credited contributor (refer to 07_Ownership_Documents for formal allocation).'
         }
     ]
 });

@@ -352,13 +352,17 @@ export function renderAboutPage(container, onNavigatePublic) {
 export function renderCreditsPage(container) {
     if (!container) return;
 
+    const moduleCreditsLabel = (APP_META.contributors || []).length
+        ? APP_META.contributors.map((c) => c.name).join(' & ')
+        : APP_META.author;
+
     const moduleRows = SOFTWARE_CREDITS.originalModules
         .map(
             (m) => `
         <tr>
             <td><code>${escapeHtml(m.path)}</code></td>
             <td>${escapeHtml(m.purpose)}</td>
-            <td>${escapeHtml(APP_META.author)}</td>
+            <td>${escapeHtml(moduleCreditsLabel)}</td>
         </tr>
     `
         )
@@ -415,7 +419,7 @@ export function renderCreditsPage(container) {
                 <h2>Original Software Modules (${escapeHtml(APP_META.copyrightNotice)})</h2>
                 <div class="table-wrap" style="margin-top:12px">
                     <table>
-                        <thead><tr><th>Module / Asset</th><th>Purpose</th><th>Author</th></tr></thead>
+                        <thead><tr><th>Module / Asset</th><th>Purpose</th><th>Author / Contributors</th></tr></thead>
                         <tbody>${moduleRows}</tbody>
                     </table>
                 </div>

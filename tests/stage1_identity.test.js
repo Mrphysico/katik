@@ -90,6 +90,8 @@ describe('Stage 1 — Identity, Ownership & New Pages', () => {
 
         renderCreditsPage(div);
         expect(div.textContent).toContain('Original Software Modules');
+        expect(div.textContent).toContain('Atharva Joshi & Purvi Shah');
+        expect(div.textContent).toContain('Purvi Shah');
         expect(div.textContent).toContain('Vite');
 
         renderReleaseHistoryPage(div);
