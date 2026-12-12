@@ -15,6 +15,11 @@ export default defineConfig({
       }
     }
   },
+  preview: {
+    host: '0.0.0.0',
+    port: Number(process.env.PORT) || 4173,
+    allowedHosts: ['katik-q51d.onrender.com', '.onrender.com']
+  },
   test: {
     environment: 'jsdom',
     include: ['tests/**/*.test.js']
