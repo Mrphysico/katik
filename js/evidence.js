@@ -87,6 +87,7 @@ export function createEvidenceRecord({
     status = null,
     fileHashSha256 = '',
     reference = '',
+    storageBucket = 'evidence',
     traceability = {}
 }) {
     const hasFile = Boolean(file);
@@ -108,6 +109,7 @@ export function createEvidenceRecord({
         status: resolvedStatus,
         fileHashSha256: fileHashSha256 || (hasFile ? '' : 'N/A — No file uploaded'),
         reference: reference || '',
+        storageBucket: storageBucket || 'evidence',
         fileName: file?.name || '',
         fileSize: file?.size || 0,
         filePath: null,

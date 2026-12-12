@@ -1128,7 +1128,7 @@ function saveAssessmentSnapshot() {
     state.assessmentHistory.push(snapshot);
     recordAuditEvent('save_assessment_snapshot', 'assessments', null, { id: snapshot.id });
     renderAssessmentHistory();
-    updateWorkspaceMetaBar();
+    triggerAutosave();
 }
 
 /* =========================================================

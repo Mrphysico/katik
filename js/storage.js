@@ -9,9 +9,27 @@ import { computeAllResults } from './calculations.js';
 import { createConstituent, createInitialModulesState, createInitialState, state } from './state.js';
 import { isSupabaseConfigured, supabase } from '../src/js/supabaseClient.js';
 
-export const EVIDENCE_BUCKET = 'pade-evidence';
+export const EVIDENCE_BUCKET = 'evidence';
 
 let autosaveTimer = null;
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function toUuidOrNull(value) {
+    const str = String(value || '').trim();
+    return UUID_RE.test(str) ? str : null;
+}
+
+function toIsoDateOrNull(value) {
+    const str = String(value || '').trim();
+    if (!str) return null;
+    if (/^\d{4}-\d{2}-\d{2}$/.test(str)) return str;
+    if (/^\d{4}-\d{2}-\d{2}T/.test(str)) return str.slice(0, 10);
+    return null;
+}
+
+export function buildEvidenceStoragePath(userId, projectId, moduleCode, evidenceCode, fileName) {
+    return `${userId}/${projectId}/${moduleCode}/${evidenceCode}_${sanitizeFilename(fileName)}`;
+}
 
 export function hasSupabaseConfig() {
     return isSupabaseConfigured;
@@ -24,7 +42,7 @@ export function getSupabaseClient() {
 export function getStorageStatus() {
     if (hasSupabaseConfig()) {
         return state.authMode === 'supabase'
-            ? 'Connected to Supabase Auth, Postgres (RLS enabled) & private Storage bucket pade-evidence.'
+            ? 'Connected to Supabase Auth, Postgres (RLS enabled) & private Storage bucket evidence.'
             : 'Supabase configured. Sign in with a verified account to enable cloud persistence.';
     }
     return 'Offline local mode (configure VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in .env for Supabase persistence).';
@@ -54,13 +72,16 @@ export async function recordAuditEvent(action, entityTable, entityId = null, det
     const client = getSupabaseClient();
     if (client && state.authMode === 'supabase' && state.userId) {
         await client.from('audit_log').insert({
-            project_id: state.projectId || null,
+            project_id: toUuidOrNull(state.projectId),
             actor_id: state.userId,
             actor_role: state.userRole,
             action,
             entity_table: entityTable,
-            entity_id: entityId,
-            details
+            entity_id: toUuidOrNull(entityId),
+            details: {
+                ...(details || {}),
+                actorEmail: state.email || 'unknown'
+            }
         });
     }
     return entry;
@@ -72,7 +93,8 @@ export async function recordAuditEvent(action, entityTable, entityId = null, det
 
 export async function persistEvidenceToSupabase({ projectId, evidenceRecord, file }) {
     const client = getSupabaseClient();
-    if (!client || !projectId || state.authMode !== 'supabase') {
+    const validProjectId = toUuidOrNull(projectId);
+    if (!client || !validProjectId || state.authMode !== 'supabase') {
         return { synced: false, mode: 'local', reason: 'Local session or unsaved project.' };
     }
 
@@ -81,19 +103,27 @@ export async function persistEvidenceToSupabase({ projectId, evidenceRecord, fil
     if (!user) return { synced: false, mode: 'local', reason: 'No active session.' };
 
     let storagePath = evidenceRecord.filePath || null;
+    let storageBucket = file ? EVIDENCE_BUCKET : evidenceRecord.storageBucket || EVIDENCE_BUCKET;
     if (file) {
-        const cleanName = sanitizeFilename(file.name);
-        storagePath = `${projectId}/${evidenceRecord.moduleCode}/${evidenceRecord.evidenceCode}_${cleanName}`;
+        storagePath = buildEvidenceStoragePath(
+            user.id,
+            validProjectId,
+            evidenceRecord.moduleCode,
+            evidenceRecord.evidenceCode,
+            file.name
+        );
         const { error: uploadErr } = await client.storage
             .from(EVIDENCE_BUCKET)
             .upload(storagePath, file, { upsert: true, contentType: 'application/pdf' });
         if (uploadErr) {
             return { synced: false, mode: 'error', reason: uploadErr.message };
         }
+        storageBucket = EVIDENCE_BUCKET;
     }
 
     const row = {
-        project_id: projectId,
+        project_id: validProjectId,
+        owner_id: user.id,
         evidence_code: evidenceRecord.evidenceCode,
         module_code: evidenceRecord.moduleCode,
         checklist_item_key: evidenceRecord.checklistItemKey || null,
@@ -101,12 +131,12 @@ export async function persistEvidenceToSupabase({ projectId, evidenceRecord, fil
         document_type: evidenceRecord.documentType,
         evidence_classification: evidenceRecord.classification,
         version: evidenceRecord.version,
-        document_date: evidenceRecord.documentDate || null,
+        document_date: toIsoDateOrNull(evidenceRecord.documentDate),
         source: evidenceRecord.source,
         author: evidenceRecord.author,
         reviewer: evidenceRecord.reviewer,
         status: evidenceRecord.status,
-        storage_bucket: EVIDENCE_BUCKET,
+        storage_bucket: storageBucket,
         file_path: storagePath,
         file_name: evidenceRecord.fileName,
         file_size: evidenceRecord.fileSize,
@@ -124,13 +154,15 @@ export async function persistEvidenceToSupabase({ projectId, evidenceRecord, fil
         .upsert(row, { onConflict: 'project_id,evidence_code' });
 
     if (dbErr) return { synced: false, mode: 'error', reason: dbErr.message };
-    return { synced: true, mode: 'supabase', storagePath };
+    return { synced: true, mode: 'supabase', storagePath, storageBucket };
 }
 
-export async function getEvidenceSignedPreviewUrl(filePath) {
+export async function getEvidenceSignedPreviewUrl(filePath, storageBucket = EVIDENCE_BUCKET) {
     const client = getSupabaseClient();
     if (!client || !filePath) return null;
-    const { data, error } = await client.storage.from(EVIDENCE_BUCKET).createSignedUrl(filePath, 300);
+    const { data, error } = await client.storage
+        .from(storageBucket || EVIDENCE_BUCKET)
+        .createSignedUrl(filePath, 300);
     return error ? null : data?.signedUrl || null;
 }
 
@@ -271,7 +303,7 @@ export async function saveProjectToCloudOrLocal() {
                     supporting_doc_name: entry?.supportingDoc || null,
                     reference_number: entry?.referenceNo || null,
                     page_number: entry?.pageNo || null,
-                    evidence_date: entry?.evidenceDate || null,
+                    evidence_date: toIsoDateOrNull(entry?.evidenceDate),
                     reviewer_name: entry?.reviewer || null,
                     confidence_level: entry?.confidence || null
                 };
@@ -283,7 +315,7 @@ export async function saveProjectToCloudOrLocal() {
         }
 
         // Sync active Weight Config
-        await client.from('weight_configs').insert({
+        const { error: wErr } = await client.from('weight_configs').insert({
             project_id: projectId,
             is_default: state.weightConfig.approvalStatus === 'Default',
             weights: state.weightConfig.weights,
@@ -292,14 +324,16 @@ export async function saveProjectToCloudOrLocal() {
             modified_by: state.userId,
             approval_status: state.weightConfig.approvalStatus
         });
+        if (wErr) return { ok: false, error: wErr.message };
 
         // Sync Module Status
         for (const code of Object.keys(MODULE_INFO)) {
-            await persistModuleStatusToSupabase({
+            const mRes = await persistModuleStatusToSupabase({
                 projectId,
                 moduleState: state.modules[code],
                 moduleMetrics: computed.moduleSummary.byModule[code]
             });
+            if (mRes.mode === 'error') return { ok: false, error: mRes.reason };
         }
 
         // Sync Risks
@@ -317,7 +351,22 @@ export async function saveProjectToCloudOrLocal() {
                 status: r.status || 'Open',
                 created_by: state.userId
             }));
-            await client.from('risks').upsert(riskRows, { onConflict: 'project_id,risk_code' });
+            const { error: rErr } = await client.from('risks').upsert(riskRows, { onConflict: 'project_id,risk_code' });
+            if (rErr) return { ok: false, error: rErr.message };
+        }
+
+        // Sync Evidence Items & Storage files
+        for (const ev of state.evidenceItems || []) {
+            const evSync = await persistEvidenceToSupabase({
+                projectId,
+                evidenceRecord: ev,
+                file: ev.filePath ? null : ev.localFile
+            });
+            if (evSync.mode === 'error') return { ok: false, error: evSync.reason };
+            if (evSync.synced) {
+                if (evSync.storagePath) ev.filePath = evSync.storagePath;
+                if (evSync.storageBucket) ev.storageBucket = evSync.storageBucket;
+            }
         }
 
         // Sync Twin Scenarios
@@ -335,12 +384,13 @@ export async function saveProjectToCloudOrLocal() {
                 methodology_version: METHODOLOGY_VERSION,
                 executed_by: state.userId
             }));
-            await client.from('scenarios').insert(scenRows);
+            const { error: scErr } = await client.from('scenarios').insert(scenRows);
+            if (scErr) return { ok: false, error: scErr.message };
         }
 
         // Sync Assessment History Snapshots
         for (const snap of state.assessmentHistory) {
-            await client.from('assessments').upsert(
+            const { error: aErr } = await client.from('assessments').upsert(
                 {
                     project_id: projectId,
                     assessment_code: snap.id,
@@ -353,6 +403,7 @@ export async function saveProjectToCloudOrLocal() {
                 },
                 { onConflict: 'project_id,assessment_code' }
             );
+            if (aErr) return { ok: false, error: aErr.message };
         }
 
         state.dirty = false;
@@ -371,7 +422,7 @@ export async function listProjects() {
     }
     const { data, error } = await client
         .from('projects')
-        .select('id, product_name, internal_product_id, product_category, product_version, status, created_at, updated_at')
+        .select('id, owner_id, product_name, internal_product_id, product_category, product_version, status, created_at, updated_at')
         .order('updated_at', { ascending: false });
 
     if (error) return { ok: false, error: error.message, projects: [] };
@@ -398,14 +449,15 @@ export async function restoreProjectById(projectId) {
             .single();
         if (pErr || !proj) return { ok: false, error: pErr?.message || 'Project not found.' };
 
-        const [constRes, scoresRes, weightsRes, evRes, modRes, risksRes, assessRes] = await Promise.all([
+        const [constRes, scoresRes, weightsRes, evRes, modRes, risksRes, assessRes, auditRes] = await Promise.all([
             client.from('constituents').select('*').eq('project_id', projectId).order('sort_order'),
             client.from('criterion_scores').select('*').eq('project_id', projectId),
             client.from('weight_configs').select('*').eq('project_id', projectId).order('created_at', { ascending: false }).limit(1),
             client.from('evidence').select('*').eq('project_id', projectId),
             client.from('module_status').select('*').eq('project_id', projectId),
             client.from('risks').select('*').eq('project_id', projectId).order('risk_code'),
-            client.from('assessments').select('*').eq('project_id', projectId).order('created_at')
+            client.from('assessments').select('*').eq('project_id', projectId).order('created_at'),
+            client.from('audit_log').select('id, project_id, actor_id, actor_role, action, entity_table, entity_id, details, created_at').eq('project_id', projectId).order('created_at')
         ]);
 
         state.projectId = proj.id;
@@ -488,6 +540,7 @@ export async function restoreProjectById(projectId) {
             author: e.author || '',
             reviewer: e.reviewer || '',
             status: e.status,
+            storageBucket: e.storage_bucket || EVIDENCE_BUCKET,
             filePath: e.file_path,
             fileName: e.file_name || '',
             fileSize: e.file_size || 0,
@@ -543,6 +596,17 @@ export async function restoreProjectById(projectId) {
             status: a.status,
             computedResults: a.computed_results,
             snapshotState: a.snapshot_state
+        }));
+
+        state.auditLog = (auditRes.data || []).map((a) => ({
+            timestamp: a.created_at,
+            actorId: a.actor_id || '',
+            actorEmail: a.details?.actorEmail || a.actor_id || 'User',
+            actorRole: a.actor_role || '',
+            action: a.action,
+            entityTable: a.entity_table,
+            entityId: a.entity_id,
+            details: a.details || {}
         }));
 
         state.computed = computeAllResults(state);

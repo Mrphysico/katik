@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
     applyImportedPayload,
+    buildEvidenceStoragePath,
     buildProjectCsv,
     buildProjectExportPayload,
     buildWorkspaceBackupPayload,
+    EVIDENCE_BUCKET,
     validateAndParseImportedProject
 } from '../js/storage.js';
 import {
@@ -131,5 +133,14 @@ describe('Stage 4 — Auth Validation, Export/Import, Backup & Dual PDF Reports'
         expect(traceOut.doc.getNumberOfPages()).toBeGreaterThanOrEqual(1);
         expect(traceOut.reportType).toBe('evidence_traceability');
         expect(traceOut.sha256Hash).toHaveLength(64);
+    });
+
+    it('uses the private evidence bucket and user-scoped storage path prefix matching auth.uid()', () => {
+        expect(EVIDENCE_BUCKET).toBe('evidence');
+        const userId = '11111111-2222-3333-4444-555555555555';
+        const projectId = 'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee';
+        const path = buildEvidenceStoragePath(userId, projectId, 'M0', 'EVD-M0-001', 'Clinical Report (v1).pdf');
+        expect(path.startsWith(`${userId}/`)).toBe(true);
+        expect(path).toBe(`${userId}/${projectId}/M0/EVD-M0-001_Clinical_Report__v1_.pdf`);
     });
 });

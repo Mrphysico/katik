@@ -631,8 +631,9 @@ async function recordReportGeneration(reportResult) {
     $('reportVerificationBanner')?.classList.remove('hidden');
 
     const client = getSupabaseClient();
-    if (client && state.authMode === 'supabase' && state.projectId && state.userId) {
-        await client.from('reports').insert({
+    const isCloudProject = state.projectId && !String(state.projectId).startsWith('local-');
+    if (client && state.authMode === 'supabase' && isCloudProject && state.userId) {
+        const { error } = await client.from('reports').insert({
             project_id: state.projectId,
             report_code: reportResult.reportCode,
             report_type: reportResult.reportType,
@@ -642,6 +643,9 @@ async function recordReportGeneration(reportResult) {
             sha256_hash: reportResult.sha256Hash,
             generated_by: state.userId
         });
+        if (error) {
+            console.warn('Unable to record report metadata in Supabase:', error.message);
+        }
     }
 }
 

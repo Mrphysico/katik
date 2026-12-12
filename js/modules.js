@@ -158,8 +158,12 @@ async function handleChecklistOrModuleUpload({ file, moduleCode, checklistItemKe
         evidenceRecord: record,
         file
     });
-    if (syncRes.synced && syncRes.storagePath) {
-        record.filePath = syncRes.storagePath;
+    if (syncRes.mode === 'error') {
+        setText('modulesAlert', `Evidence upload saved locally but cloud sync failed: ${syncRes.reason}`);
+        $('modulesAlert')?.classList.remove('hidden');
+    } else if (syncRes.synced) {
+        if (syncRes.storagePath) record.filePath = syncRes.storagePath;
+        if (syncRes.storageBucket) record.storageBucket = syncRes.storageBucket;
     }
 
     state.evidenceItems.push(record);
@@ -204,7 +208,7 @@ export async function openPdfPreview(evidenceCode, triggerEl = null) {
         activePreviewObjectUrl = URL.createObjectURL(item.localFile);
         previewUrl = activePreviewObjectUrl;
     } else if (item.filePath) {
-        previewUrl = await getEvidenceSignedPreviewUrl(item.filePath);
+        previewUrl = await getEvidenceSignedPreviewUrl(item.filePath, item.storageBucket);
     }
 
     if (previewUrl && frame) {
@@ -352,11 +356,20 @@ export async function saveEvidenceEditor() {
         state.modules[item.moduleCode].lastModifiedAt = updated.updatedAt;
     }
 
-    await persistEvidenceToSupabase({
+    const syncRes = await persistEvidenceToSupabase({
         projectId: state.projectId,
         evidenceRecord: item,
         file: replacementFile
     });
+    if (syncRes.mode === 'error') {
+        setText('editEvError', `Saved locally, but cloud sync failed: ${syncRes.reason}`);
+        $('editEvError')?.classList.remove('hidden');
+        return;
+    }
+    if (syncRes.synced) {
+        if (syncRes.storagePath) item.filePath = syncRes.storagePath;
+        if (syncRes.storageBucket) item.storageBucket = syncRes.storageBucket;
+    }
 
     closeEvidenceEditorModal();
     renderModules();

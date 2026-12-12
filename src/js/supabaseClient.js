@@ -21,8 +21,18 @@ function stripSurroundingQuotes(value) {
 }
 
 export function checkSupabaseEnv(env) {
-    const rawUrl = env !== undefined ? env?.VITE_SUPABASE_URL : import.meta.env.VITE_SUPABASE_URL;
-    const rawKey = env !== undefined ? env?.VITE_SUPABASE_ANON_KEY : import.meta.env.VITE_SUPABASE_ANON_KEY;
+    const rawUrl =
+        env !== undefined
+            ? env?.VITE_SUPABASE_URL
+            : import.meta.env
+              ? import.meta.env.VITE_SUPABASE_URL
+              : '';
+    const rawKey =
+        env !== undefined
+            ? env?.VITE_SUPABASE_ANON_KEY
+            : import.meta.env
+              ? import.meta.env.VITE_SUPABASE_ANON_KEY
+              : '';
     const url = stripSurroundingQuotes(rawUrl);
     const key = stripSurroundingQuotes(rawKey);
     const isValidUrl = /^https?:\/\/.+/.test(url) && !url.includes('your-project-id');
