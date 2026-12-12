@@ -108,7 +108,7 @@ describe('Module M5 23-Item Grouped Clinical Checklist, Stepper, Links, Migratio
         expect(M5_CHECKLIST.every((item) => item.module === 'M5' && item.id === item.key && item.group)).toBe(true);
     });
 
-    it('computes M5 overall and per-group completion % out of 23, missing IDs, and 100 total items', () => {
+    it('computes M5 overall and per-group completion % out of 23, missing IDs, and 122 total items', () => {
         const items = [
             // Group 1 (5 items): 2 Accepted -> 40%, 1 Uploaded
             createEvidenceRecord({ moduleCode: 'M5', checklistItemKey: '5.1', evidenceCode: 'EVD-M5-001', status: 'Accepted' }),
@@ -178,7 +178,7 @@ describe('Module M5 23-Item Grouped Clinical Checklist, Stepper, Links, Migratio
         expect(noReviewM5.groupSummary[0].completedCount).toBe(3);
 
         const summary = computeAllModuleMetrics(items);
-        expect(summary.totalRequired).toBe(100); // 15 + 18 + 17 + 4 + 20 + 23 + 3
+        expect(summary.totalRequired).toBe(122); // 15 + 18 + 17 + 4 + 20 + 23 + 25
         expect(summary.totalCompleted).toBe(9);
     });
 
@@ -352,6 +352,6 @@ describe('Module M5 23-Item Grouped Clinical Checklist, Stepper, Links, Migratio
         expect(after.moduleSummary.byModule.M5.completenessPct).toBe(0);
         expect(after.moduleSummary.byModule.M5.groupSummary.every((g) => g.completenessPct === 0)).toBe(true);
         const twinOut = runTwinScenarios(state);
-        expect(twinOut.scenarios[0].results.evidenceGapCount).toBeGreaterThanOrEqual(100);
+        expect(twinOut.scenarios[0].results.evidenceGapCount).toBeGreaterThanOrEqual(122);
     });
 });

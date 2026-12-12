@@ -848,6 +848,11 @@ function renderModuleWorkflowStepper(code, modMetrics) {
             grouped: true,
             ariaLabel: 'M5 23-step grouped clinical documentation workflow',
             heading: 'Module M5 Workflow — 23 Integrated Clinical Steps Across 5 Groups (Click any step to jump to its checklist row)'
+        },
+        M6: {
+            grouped: true,
+            ariaLabel: 'M6 25-step grouped lifecycle and postmarket workflow',
+            heading: 'Module M6 Workflow — 25 Lifecycle & Postmarket Steps Across 5 Groups (Click any step to jump to its checklist row)'
         }
     }[code];
     if (!stepperMeta) return '';
@@ -925,7 +930,11 @@ function formatRiskRegisterNote(computed, { moduleCode, tagName, pattern, includ
 }
 
 function getChecklistItemContextNote(code, itemKey, computed) {
-    if ((code === 'M2' && itemKey === '2.13') || (code === 'M5' && (itemKey === '5.14' || itemKey === '5.21'))) {
+    if (
+        (code === 'M2' && itemKey === '2.13') ||
+        (code === 'M5' && (itemKey === '5.14' || itemKey === '5.21')) ||
+        (code === 'M6' && itemKey === '6.10')
+    ) {
         return formatPmoaAssessmentNote(
             computed,
             'complete C1–C4 assessment to display primary contributor score.'
@@ -952,6 +961,17 @@ function getChecklistItemContextNote(code, itemKey, computed) {
             pattern: /clinical|safety|efficacy|failure|benefit/i,
             includeBenefitRisk: true
         });
+    }
+    if (code === 'M6' && itemKey === '6.19') {
+        return formatRiskRegisterNote(computed, {
+            moduleCode: 'M6',
+            tagName: 'postmarket',
+            pattern: /postmarket|surveillance|signal|complaint|benefit|change/i,
+            includeBenefitRisk: true
+        });
+    }
+    if (code === 'M6' && (itemKey === '6.20' || itemKey === '6.22')) {
+        return 'Conceptual / experimental capability — proposed PADE lifecycle decision-support concept, not a validated regulatory method.';
     }
     return '';
 }

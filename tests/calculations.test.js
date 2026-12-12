@@ -166,6 +166,7 @@ describe('Stage 2 — Pure AW-PMOA, Risk, Normalization & Index Formulas', () =>
             '1.7', '1.8', '1.9', '1.10', '1.11', '1.12',
             '1.13', '1.14', '1.15', '1.16', '1.17', '1.18'
         ];
+        const m6Keys = Array.from({ length: 25 }, (_, i) => `6.${i + 1}`);
         state.evidenceItems = [
             ...m1Keys.map((key, idx) => ({
                 moduleCode: 'M1',
@@ -173,9 +174,12 @@ describe('Stage 2 — Pure AW-PMOA, Risk, Normalization & Index Formulas', () =>
                 status: 'Accepted',
                 evidenceCode: `EVD-M1-${String(idx + 1).padStart(3, '0')}`
             })),
-            { moduleCode: 'M6', checklistItemKey: 'M6-1', status: 'Accepted', evidenceCode: 'EVD-M6-001' },
-            { moduleCode: 'M6', checklistItemKey: 'M6-2', status: 'Accepted', evidenceCode: 'EVD-M6-002' },
-            { moduleCode: 'M6', checklistItemKey: 'M6-3', status: 'Accepted', evidenceCode: 'EVD-M6-003' }
+            ...m6Keys.map((key, idx) => ({
+                moduleCode: 'M6',
+                checklistItemKey: key,
+                status: 'Accepted',
+                evidenceCode: `EVD-M6-${String(idx + 1).padStart(3, '0')}`
+            }))
         ];
 
         const prodComp = computeProductCompleteness(state.product);
@@ -184,8 +188,8 @@ describe('Stage 2 — Pure AW-PMOA, Risk, Normalization & Index Formulas', () =>
         expect(constComp.score).toBe(100);
 
         const res = computeAllResults(state);
-        // 21 Accepted out of 100 total required checklist items across M0(15)+M1(18)+M2(17)+M3(4)+M4(20)+M5(23)+M6(3)
-        const expectedM = (21 / 100) * 100;
+        // 43 Accepted out of 122 total required checklist items across M0(15)+M1(18)+M2(17)+M3(4)+M4(20)+M5(23)+M6(25)
+        const expectedM = (43 / 122) * 100;
         const expectedE = (expectedM + 100) / 2;
         const expectedJ = 100;
         const expectedC = 100;
@@ -193,7 +197,7 @@ describe('Stage 2 — Pure AW-PMOA, Risk, Normalization & Index Formulas', () =>
         const expectedRCI = 0.25 * expectedE + 0.20 * expectedJ + 0.20 * expectedC + 0.15 * expectedS + 0.20 * expectedM;
         expect(res.rci).toBeCloseTo(expectedRCI, 5);
 
-        // P=100, K=100, A=100, D=21/100*100, G=100 (jurisdiction + M1 100% + M6 100%)
+        // P=100, K=100, A=100, D=43/122*100, G=100 (jurisdiction + M1 100% + M6 100%)
         const expectedPCI = 0.20 * 100 + 0.20 * 100 + 0.20 * 100 + 0.20 * expectedM + 0.20 * 100;
         expect(res.pci).toBeCloseTo(expectedPCI, 5);
 

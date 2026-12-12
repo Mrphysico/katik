@@ -1329,12 +1329,287 @@ export const LEGACY_M5_CHECKLIST_MAP = Object.freeze({
     'M5-3': '5.15'
 });
 
+/**
+ * Module M6 required 25-item grouped checklist (single source of truth).
+ * IDs 6.1 through 6.25 organized into 5 groups (5 / 5 / 5 / 5 / 5 items).
+ */
+export const M6_CHECKLIST = Object.freeze([
+    // Group 1: Lifecycle Strategy & Change Management (5 items)
+    {
+        id: '6.1',
+        key: '6.1',
+        title: 'Lifecycle Regulatory Strategy',
+        label: 'Lifecycle Regulatory Strategy',
+        description: 'Post-approval lifecycle regulatory governance spanning USFDA, global regions, and combination constituents.',
+        group: 'Lifecycle Strategy & Change Management',
+        module: 'M6',
+        required: true
+    },
+    {
+        id: '6.2',
+        key: '6.2',
+        title: 'Post-Approval Change Management',
+        label: 'Post-Approval Change Management',
+        description: 'Integrated change control governance across drug, biologic, and medical device post-approval modifications.',
+        group: 'Lifecycle Strategy & Change Management',
+        module: 'M6',
+        required: true
+    },
+    {
+        id: '6.3',
+        key: '6.3',
+        title: 'Manufacturing Change Management',
+        label: 'Manufacturing Change Management',
+        description: 'CMC, site transfer, sterilization, process parameter, and 21 CFR Part 4 manufacturing change protocols.',
+        group: 'Lifecycle Strategy & Change Management',
+        module: 'M6',
+        required: true
+    },
+    {
+        id: '6.4',
+        key: '6.4',
+        title: 'Device Design Change Management',
+        label: 'Device Design Change Management',
+        description: 'Design-control change verification/validation for device hardware, materials, and software updates.',
+        group: 'Lifecycle Strategy & Change Management',
+        module: 'M6',
+        required: true
+    },
+    {
+        id: '6.5',
+        key: '6.5',
+        title: 'Drug/Biologic Change Management',
+        label: 'Drug/Biologic Change Management',
+        description: 'Formulation, analytical method, specification, and comparability protocols for drug/biologic components.',
+        group: 'Lifecycle Strategy & Change Management',
+        module: 'M6',
+        required: true
+    },
+
+    // Group 2: Change Impact Assessment (5 items)
+    {
+        id: '6.6',
+        key: '6.6',
+        title: 'Constituent Interaction Change Assessment',
+        label: 'Constituent Interaction Change Assessment',
+        description: 'Assessment of how a proposed change affects constituent interface, compatibility, or delivery behavior.',
+        group: 'Change Impact Assessment',
+        module: 'M6',
+        required: true
+    },
+    {
+        id: '6.7',
+        key: '6.7',
+        title: 'Change Impact Assessment',
+        label: 'Change Impact Assessment',
+        description: 'Cross-functional regulatory, safety, clinical, and quality risk evaluation for lifecycle modifications.',
+        group: 'Change Impact Assessment',
+        module: 'M6',
+        required: true
+    },
+    {
+        id: '6.8',
+        key: '6.8',
+        title: 'CQA/CPP Impact Assessment',
+        label: 'CQA/CPP Impact Assessment',
+        description: 'Evaluation of post-approval change impact on Critical Quality Attributes and Critical Process Parameters.',
+        group: 'Change Impact Assessment',
+        module: 'M6',
+        required: true
+    },
+    {
+        id: '6.9',
+        key: '6.9',
+        title: 'iCQA Impact Assessment',
+        label: 'iCQA Impact Assessment',
+        description: 'Evaluation of change impact on interaction Critical Quality Attributes emerging across constituents.',
+        group: 'Change Impact Assessment',
+        module: 'M6',
+        required: true
+    },
+    {
+        id: '6.10',
+        key: '6.10',
+        title: 'PMOA Impact Assessment',
+        label: 'PMOA Impact Assessment',
+        description: 'Re-evaluation of Primary Mode of Action determination and constituent weighting after product changes.',
+        group: 'Change Impact Assessment',
+        module: 'M6',
+        required: true
+    },
+
+    // Group 3: Reporting & Postmarket Surveillance (5 items)
+    {
+        id: '6.11',
+        key: '6.11',
+        title: 'Regulatory Reporting Assessment',
+        label: 'Regulatory Reporting Assessment',
+        description: 'Filing category assessment (PAS, CBE-30, CBE-0, Annual Report, 30-day Notice, 180-day Supplement).',
+        group: 'Reporting & Postmarket Surveillance',
+        module: 'M6',
+        required: true
+    },
+    {
+        id: '6.12',
+        key: '6.12',
+        title: 'PACMP/Prospective Change Management',
+        label: 'PACMP/Prospective Change Management',
+        description: 'Post-Approval Change Management Protocols (ICH Q12) and Predetermined Change Control Plan (PCCP) governance.',
+        group: 'Reporting & Postmarket Surveillance',
+        module: 'M6',
+        required: true
+    },
+    {
+        id: '6.13',
+        key: '6.13',
+        title: 'Postmarketing Safety Surveillance',
+        label: 'Postmarketing Safety Surveillance',
+        description: '21 CFR Part 4 Subpart B Postmarketing Safety Reporting (PMSR) and periodic safety update governance.',
+        group: 'Reporting & Postmarket Surveillance',
+        module: 'M6',
+        required: true
+    },
+    {
+        id: '6.14',
+        key: '6.14',
+        title: 'Adverse Event Monitoring',
+        label: 'Adverse Event Monitoring',
+        description: 'Individual case safety reports (ICSR), FAERS/MAUDE/EudraVigilance submission, and clinical AE tracking.',
+        group: 'Reporting & Postmarket Surveillance',
+        module: 'M6',
+        required: true
+    },
+    {
+        id: '6.15',
+        key: '6.15',
+        title: 'Device Complaint Monitoring',
+        label: 'Device Complaint Monitoring',
+        description: 'Postmarket device malfunction complaints, MDR evaluation, field corrective actions, and trend analysis.',
+        group: 'Reporting & Postmarket Surveillance',
+        module: 'M6',
+        required: true
+    },
+
+    // Group 4: Quality, Evidence & Signal Management (5 items)
+    {
+        id: '6.16',
+        key: '6.16',
+        title: 'Product Quality Complaint Management',
+        label: 'Product Quality Complaint Management',
+        description: 'Field alert reports, product defect investigations, OOS/CAPA linkages, and recall readiness.',
+        group: 'Quality, Evidence & Signal Management',
+        module: 'M6',
+        required: true
+    },
+    {
+        id: '6.17',
+        key: '6.17',
+        title: 'Real-World Evidence Integration',
+        label: 'Real-World Evidence Integration',
+        description: 'Registries, EHR, claims datasets, and real-world performance evidence supporting postmarket evaluations.',
+        group: 'Quality, Evidence & Signal Management',
+        module: 'M6',
+        required: true
+    },
+    {
+        id: '6.18',
+        key: '6.18',
+        title: 'Signal Detection',
+        label: 'Signal Detection',
+        description: 'Disproportionality analysis, threshold monitoring, and emerging safety/quality signal validation.',
+        group: 'Quality, Evidence & Signal Management',
+        module: 'M6',
+        required: true
+    },
+    {
+        id: '6.19',
+        key: '6.19',
+        title: 'Benefit–Risk Reassessment',
+        label: 'Benefit–Risk Reassessment',
+        description: 'Periodic postmarket benefit–risk re-evaluation incorporating Risk Register updates and mitigation controls.',
+        group: 'Quality, Evidence & Signal Management',
+        module: 'M6',
+        required: true
+    },
+    {
+        id: '6.20',
+        key: '6.20',
+        title: 'AI-Assisted Change Prediction',
+        label: 'AI-Assisted Change Prediction',
+        description: 'Conceptual / experimental decision-support exploration for predicting downstream dossier & change impacts (not validated).',
+        group: 'Quality, Evidence & Signal Management',
+        module: 'M6',
+        conceptual: true,
+        required: true
+    },
+
+    // Group 5: Digital Intelligence & Traceability (5 items)
+    {
+        id: '6.21',
+        key: '6.21',
+        title: 'Digital Regulatory Surveillance',
+        label: 'Digital Regulatory Surveillance',
+        description: 'Continuous tracking of USFDA, EMA, CDSCO, ICH, and ISO combination-product guidance updates.',
+        group: 'Digital Intelligence & Traceability',
+        module: 'M6',
+        required: true
+    },
+    {
+        id: '6.22',
+        key: '6.22',
+        title: 'Regulatory Knowledge Graph',
+        label: 'Regulatory Knowledge Graph',
+        description: 'Conceptual / experimental structured relationship mapping across regulations, precedents, CQAs, and evidence (not validated).',
+        group: 'Digital Intelligence & Traceability',
+        module: 'M6',
+        conceptual: true,
+        required: true
+    },
+    {
+        id: '6.23',
+        key: '6.23',
+        title: 'Regulatory Learning Loop',
+        label: 'Regulatory Learning Loop',
+        description: 'Feedback governance integrating agency queries, inspection findings, and postmarket learnings into product controls.',
+        group: 'Digital Intelligence & Traceability',
+        module: 'M6',
+        required: true
+    },
+    {
+        id: '6.24',
+        key: '6.24',
+        title: 'Dossier Updating',
+        label: 'Dossier Updating',
+        description: 'Synchronized global lifecycle updates across eCTD, STED, PMF/DMF, and regional submission sequences.',
+        group: 'Digital Intelligence & Traceability',
+        module: 'M6',
+        required: true
+    },
+    {
+        id: '6.25',
+        key: '6.25',
+        title: 'Lifecycle Regulatory Traceability',
+        label: 'Lifecycle Regulatory Traceability',
+        description: 'End-to-end longitudinal audit trail from initial PMOA & dossier baseline through every postmarket change.',
+        group: 'Digital Intelligence & Traceability',
+        module: 'M6',
+        required: true
+    }
+]);
+
+export const LEGACY_M6_CHECKLIST_MAP = Object.freeze({
+    'M6-1': '6.13',
+    'M6-2': '6.2',
+    'M6-3': '6.21'
+});
+
 export const LEGACY_CHECKLIST_MAPS = Object.freeze({
     M0: LEGACY_M0_CHECKLIST_MAP,
     M1: LEGACY_M1_CHECKLIST_MAP,
     M2: LEGACY_M2_CHECKLIST_MAP,
     M4: LEGACY_M4_CHECKLIST_MAP,
-    M5: LEGACY_M5_CHECKLIST_MAP
+    M5: LEGACY_M5_CHECKLIST_MAP,
+    M6: LEGACY_M6_CHECKLIST_MAP
 });
 
 export const MODULE_INFO = Object.freeze({
@@ -1381,13 +1656,9 @@ export const MODULE_INFO = Object.freeze({
     },
     M6: {
         code: 'M6',
-        title: 'Lifecycle Regulatory Intelligence',
-        summary: 'Change management, post-market information and regulatory updates.',
-        checklist: [
-            { key: 'M6-1', label: 'Post-Market Surveillance & Vigilance Plan', required: true },
-            { key: 'M6-2', label: 'Lifecycle Change Management & Bridging Protocol', required: true },
-            { key: 'M6-3', label: 'Regulatory Intelligence & Guidance Update Log', required: true }
-        ]
+        title: 'Lifecycle Regulatory Intelligence & Postmarket Management',
+        summary: 'Lifecycle strategy, change management, impact assessment, postmarket surveillance and regulatory traceability.',
+        checklist: M6_CHECKLIST
     }
 });
 
